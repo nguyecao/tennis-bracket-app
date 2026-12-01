@@ -1,6 +1,7 @@
 /* Theme colors. Each theme only changes these variables. */
 :root,
 [data-theme='classic'] {
+  --logo-ii: #dfff2e; /* the "ii" in the logo: the highlight color, a touch more vivid */
   --surround: #2d6a4f; /* page background */
   --court: #2d6a4f; /* match boxes */
   --court-dark: #1b4332; /* hover, badges, headings */
@@ -14,7 +15,7 @@
   --follow: #ff3d8b; /* highlighted players: hot pink: nothing else on this theme is pink */
 }
 [data-theme='wimbledon'] {
-  --logo-ii: #d4b8f2; /* the purple highlight, lightened to show on the dark green header */
+  --logo-ii: #c99afc; /* the purple highlight, lightened to show on the dark green header */
   /* Official: green Pantone 349 C (#046A38), purple Pantone 268 C (#582C83).
      The page background and hover shade are darker tints of that green. */
   --surround: #03552d;
@@ -29,6 +30,7 @@
   --follow: #ffd400; /* highlighted players: bright yellow: stands apart from the green and purple */
 }
 [data-theme='australian-open'] {
+  --logo-ii: #3cd2ff;
   --surround: #0a2f6b;
   --court: #1b6fc2;
   --court-dark: #0d3f80;
@@ -42,6 +44,7 @@
   --follow: #ff8a1f; /* highlighted players: orange: the opposite of the blues */
 }
 [data-theme='us-open'] {
+  --logo-ii: #ffcd2b;
   /* Primary: blue. Secondary: yellow. Accent: white. */
   --surround: #16336b;
   --court: #2a5ba8;
@@ -56,7 +59,7 @@
   --follow: #ff3d8b; /* highlighted players: hot pink: clear against both the blue and the yellow */
 }
 [data-theme='roland-garros'] {
-  --logo-ii: #a6f0cc; /* the green highlight, lightened to show on the clay header */
+  --logo-ii: #85fdc2; /* the green highlight, lightened to show on the clay header */
   --surround: #a84b23;
   --court: #c8602f;
   --court-dark: #7a3315;
