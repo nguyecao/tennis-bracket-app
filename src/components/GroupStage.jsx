@@ -4,7 +4,8 @@ import { isPoolPlay, groupWord, roundRobinChampion } from '../lib/groups'
 
 // All groups: standings table + round-robin matches for each.
 // scoreTiebreak: standings also use set and game difference (shown as extra columns).
-export default function GroupStage({ groups, advance, hasMainDraw, onPick, onReorder, seedOf, followed, onScore, onShowMain, scoreTiebreak }) {
+// timeFor (optional): (match, where) -> the time shown above a match (see Match)
+export default function GroupStage({ groups, words: w, advance, hasMainDraw, onPick, onReorder, seedOf, followed, onScore, onShowMain, scoreTiebreak, timeFor }) {
   const allDone = groups.every((g) => g.done)
   const champion = roundRobinChampion(groups, hasMainDraw)
   const pools = isPoolPlay(advance) // everyone goes on; results only decide seeding
@@ -23,7 +24,7 @@ export default function GroupStage({ groups, advance, hasMainDraw, onPick, onReo
             ? `Top ${advance} in each group advance to the Main Draw. `
             : 'Everyone plays everyone; the best record wins. '}
         Ties are broken by head-to-head{scoreTiebreak ? ', then set difference, then game difference' : ''}
-        {onReorder ? '; use ▲▼ to order players who are still tied.' : '.'}
+        {onReorder ? `; use ▲▼ to order ${w.many} who are still tied.` : '.'}
       </p>
 
       {allDone && hasMainDraw && (
@@ -39,12 +40,14 @@ export default function GroupStage({ groups, advance, hasMainDraw, onPick, onReo
         {groups.map((g) => (
           <GroupCard
             key={g.index}
+            w={w}
             group={g}
             advance={pools ? 0 : hasMainDraw ? advance : 1}
             word={word}
             followed={followed}
             onScore={onScore}
             scoreTiebreak={scoreTiebreak}
+            timeFor={timeFor}
             onPick={onPick}
             onReorder={onReorder}
             seedOf={seedOf}
@@ -84,7 +87,7 @@ function useRowSlide(order) {
 }
 
 // advance: how many rows to mark as going through (0 in pool play, where everyone does)
-function GroupCard({ group, advance, word, onPick, onReorder, seedOf, followed, onScore, scoreTiebreak }) {
+function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followed, onScore, scoreTiebreak, timeFor }) {
   const { table, rounds, played, matches, done, tiesSet } = group
   const rowRef = useRowSlide(table.map((r) => r.name).join('|'))
 
@@ -114,7 +117,7 @@ function GroupCard({ group, advance, word, onPick, onReorder, seedOf, followed, 
       </div>
 
       {group.openTie && onReorder && (
-        <p className="tie-note">Players marked = are still tied. Use ▲▼ to set their order.</p>
+        <p className="tie-note">{w.Many} marked = are still tied. Use ▲▼ to set their order.</p>
       )}
 
       <table className="standings">
@@ -194,7 +197,15 @@ function GroupCard({ group, advance, word, onPick, onReorder, seedOf, followed, 
           <div key={r}>
             <h4>Round {r + 1}</h4>
             {pairs.map((m) => (
-              <Match key={m.id} match={m} onPick={onPick} seedOf={seedOf} followed={followed} onScore={onScore} />
+              <Match
+                key={m.id}
+                match={m}
+                onPick={onPick}
+                seedOf={seedOf}
+                followed={followed}
+                onScore={onScore}
+                time={timeFor?.(m, `${word} ${group.name} · Round ${r + 1}`)}
+              />
             ))}
           </div>
         ))}

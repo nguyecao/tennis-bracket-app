@@ -1,5 +1,9 @@
 import { getGroups, mainDrawFromGroups } from './groups'
 import { scoreWinner, isScore } from './scores'
+import { isInfo } from './info'
+import { isTimes } from './times'
+import { isCourtList, isMatchCourts } from './courts'
+import { isEntrants } from './entrants'
 export const BYE = '__BYE__'
 
 // Standard seeding order, e.g. size 8 -> [1, 8, 4, 5, 2, 7, 3, 6]
@@ -183,6 +187,11 @@ export function isTournament(t) {
   if (t.seeds != null && !isNameList(t.seeds)) return false
   if (t.name != null && (typeof t.name !== 'string' || t.name.length > 100)) return false
   if (t.date != null && !/^\d{4}-\d{2}-\d{2}$/.test(t.date)) return false
+  if (t.info != null && !isInfo(t.info)) return false
+  if (t.times != null && !isTimes(t.times)) return false
+  if (t.courts != null && !isCourtList(t.courts)) return false
+  if (t.entrants != null && !isEntrants(t.entrants)) return false
+  if (t.matchCourts != null && !isMatchCourts(t.matchCourts)) return false
   if (t.scoring != null && typeof t.scoring !== 'boolean') return false
   if (t.scoreTiebreak != null && typeof t.scoreTiebreak !== 'boolean') return false
   if (t.scores != null && (typeof t.scores !== 'object' || !Object.values(t.scores).every(isScore))) return false

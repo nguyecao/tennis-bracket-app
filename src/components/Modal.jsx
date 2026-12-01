@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 
 // Small styled modal built on <dialog>, which gives us focus trapping and Escape-to-close.
-// With onConfirm: Cancel + confirm buttons. Without: a single Close button.
-export default function Modal({ title, children, confirmLabel = 'Confirm', danger, onConfirm, onClose }) {
+// With onConfirm: Cancel + confirm buttons (confirmDisabled greys out confirm). Without: a single Close button.
+export default function Modal({ title, children, confirmLabel = 'Confirm', confirmDisabled = false, danger, onConfirm, onClose }) {
   const ref = useRef(null)
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export default function Modal({ title, children, confirmLabel = 'Confirm', dange
           {onConfirm ? (
             <>
               <button onClick={onClose}>Cancel</button>
-              <button className={danger ? 'danger' : 'primary'} autoFocus onClick={onConfirm}>
+              <button className={danger ? 'danger' : 'primary'} autoFocus disabled={confirmDisabled} onClick={onConfirm}>
                 {confirmLabel}
               </button>
             </>

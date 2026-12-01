@@ -9,7 +9,8 @@ import Match from './Match'
 // labels (optional): placeholder text for first-round spots still waiting on a group.
 // waiting: the draw can't start yet (group stage still running), so no round is "in progress".
 // followed: players highlighted with ★ (shown wherever they appear).
-export default function Bracket({ title, rounds, labels, onPick, seedOf, followed, onScore, waiting = false }) {
+// timeFor (optional): (match, where) -> the time shown above a match (see Match)
+export default function Bracket({ title, rounds, labels, onPick, seedOf, followed, onScore, timeFor, waiting = false }) {
   const champion = rounds.at(-1)[0].winner
   // The round in progress: the earliest round that still has an unplayed match.
   // (-1 when the bracket is finished.)
@@ -75,6 +76,7 @@ export default function Bracket({ title, rounds, labels, onPick, seedOf, followe
                       arriving={arriving}
                       followed={followed}
                       onScore={onScore}
+                      time={timeFor?.(m, `${title === 'Consolation' ? 'Consolation ' : ''}${roundName(matches.length)}`)}
                       labels={r === 0 && labels ? [labels[2 * i], labels[2 * i + 1]] : null}
                     />
                   </div>

@@ -7,6 +7,10 @@ Enter 2–128 names and generate a single-elimination bracket. No database — e
 - **Consolation bracket** (optional) collects every player who loses their first match.
 - Click a player to advance them; click again to undo.
 - **Tournament name and date** are optional and editable on the bracket (✎). With no name, the theme's name is used.
+- **Tournament info** (optional): free text shown under the name and date (where and when, format, prizes, contact). Line breaks are kept and web addresses become links; long info shows a few lines with "Show more". The host can edit it any time, and viewers see changes live.
+- **Players or teams**: choose what's entered in setup. With teams (doubles pairs, clubs, schools…) the app says "teams" everywhere: setup, the Teams tab, alerts and the PDF.
+- **Courts** (optional): add courts in setup. Each new one is named "Court 1", "Court 2"… and can be renamed (e.g. "Courts 3 & 4" for team matches, or "Stadium"). The host can then put any match on a court alongside its time.
+- **Match times**: the host can tap "+ Time" above any match (draw, consolation or group stage) to schedule it; the time then shows above the match for everyone, live. Tap a time to change or remove it. The Players tab shows each player's next scheduled match time.
 - **Keep score** (optional): tap "+ Add score" under a match and enter any number of sets (1–5) in any format; the winner is filled in automatically. Turn on **Use scores to break ties in groups** to rank tied players by set difference, then game difference (after head-to-head).
 - **Match alerts** (viewers): when a ★ player's match finishes, a banner says who won or lost, the score, and what's next. Tap it to jump to the match. Results that finished while the page was closed show when you come back. Switch them off on the Players tab.
 - **Champion celebration**: when a final is decided (Main Draw, Consolation, or a one-group round robin), confetti and the champion's name appear on the host's and every viewer's screen at once, with the final score if scores are kept. Tap or wait a few seconds to close.
@@ -14,7 +18,7 @@ Enter 2–128 names and generate a single-elimination bracket. No database — e
 - **Download PDF** (right of the tabs): downloads a printable draw sheet of the bracket as it stands, with group tables and results. Hosts and viewers can both download it.
 - **Players** tab: every player's status and record. Tap ★ to highlight players across the bracket (saved on this device only).
 - Pick a theme (Classic, Wimbledon, Australian Open, US Open, Roland Garros) from the menu in the header. Each browser remembers its own choice.
-- **Go live** creates a 6-character room code. **Copy link** copies a viewer link to your clipboard. Anyone who opens it (or types the code under "Watching someone else's bracket?") sees results the moment you click them. Viewers can't change anything. A QR code beside the title opens the same viewer link (tap it to enlarge). While live, the host's screen is kept awake where the browser supports it.
+- **Go live** asks for a 6-character room code: keep the random one, shuffle 🔀 for another, or type your own (e.g. ACES26). The app checks nobody else is live with that code first and tells you if it's taken. Codes can't be reserved: once you stop sharing, anyone can use yours. Go live suggests the code you used last time. If someone takes it while you're away, the app tells you when you're back (after about 2 minutes of trying), stops sharing the old code and asks for a new one. **Copy link** copies a viewer link to your clipboard. Anyone who opens it (or types the code under "Watching someone else's bracket?") sees results the moment you click them. Viewers can't change anything. A QR code beside the title opens the same viewer link (tap it to enlarge). While live, the host's screen is kept awake where the browser supports it.
 
 ## How live rooms work (no database)
 
@@ -55,7 +59,7 @@ src/
     Viewer.jsx            read-only live view of someone else's room
     Header.jsx            title bar + action buttons
     ThemePicker.jsx       Grand Slam theme menu
-    LiveControls.jsx      Go live / room code / Copy link / Stop sharing
+    LiveControls.jsx      Go live (pick/check a room code) / Copy link / Stop sharing
     Setup.jsx             name list + shuffle/rank + consolation options
     JoinRoom.jsx          "enter a room code" box
     Tournament.jsx        Group Stage / Main Draw tabs, main draw + consolation
@@ -65,6 +69,8 @@ src/
     Players.jsx           Players tab: status, records, ★ highlights
     ScoreEditor.jsx       set-by-set score entry
     TournamentTitle.jsx   editable name + date
+    TournamentInfo.jsx    tournament info under the title (+ host's edit box)
+    TimeEditor.jsx        host's box for setting a match's time and court
     QrShare.jsx           QR code card + enlarged view
     Modal.jsx             confirmation dialogs
     MatchAlerts.jsx       alerts when a ★ player's match finishes
@@ -82,6 +88,10 @@ src/
     follow.js             ★ highlights (per device)
     wakeLock.js           keep the screen awake while hosting
     ice.js                network settings for live rooms (STUN + Metered relay)
+    info.js               tournament info: length limit, turning web addresses into links
+    times.js              match times: checking, formatting
+    entrants.js           players or teams: the words the app uses
+    courts.js             courts: names, checking, setting a match's time and court
     dates.js              date helpers
     alerts.js             what each match alert says
     cheers.js             cheer emoji, spam limit, and cheer events

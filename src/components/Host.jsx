@@ -5,6 +5,7 @@ import { useSavedState } from '../lib/storage'
 import { useTheme } from '../lib/theme'
 import { today } from '../lib/dates'
 import { newChampions } from '../lib/champions'
+import { withSchedule, cleanCourts } from '../lib/courts'
 import Header from './Header'
 import Modal from './Modal'
 import LiveControls from './LiveControls'
@@ -20,15 +21,25 @@ export default function Host({ startAtHome = false }) {
   const [home, setHome] = useState(startAtHome)
   const showBracket = tournament && !home
 
+  // Going live remembers the code, so Go live suggests it next time. forget: the code was
+  // taken by someone else, so don't suggest it again.
+  const changeRoom = (room, { forget = false } = {}) =>
+    update(room ? { room, lastRoom: room } : { room: null, ...(forget && { lastRoom: null }) })
+
   function generate(names) {
     setHome(false)
     const players = state.mode === 'shuffle' ? shuffle(names) : names
     const common = {
       name: state.name.trim(),
       date: state.date || today(), // not changed in setup = today
+      info: state.info.trim(),
+      ...(state.entrants === 'teams' && { entrants: 'teams' }), // players unless set
       scoring: state.scoring, // keep score for this tournament
       scoreTiebreak: state.scoring && state.format === 'groups' && state.scoreTiebreak,
       scores: {},
+      times: {}, // match times, by match id
+      courts: cleanCourts(state.courts), // the tournament's courts (may be none)
+      matchCourts: {}, // each match's court, by match id
       created: Date.now(),
       seeds: state.mode === 'rank' ? players : null,
       winners: {},
@@ -76,6 +87,8 @@ export default function Host({ startAtHome = false }) {
 
   const rename = (name) => update({ tournament: { ...tournament, name } })
   const redate = (date) => update({ tournament: { ...tournament, date } })
+  const editInfo = (info) => update({ tournament: { ...tournament, info } })
+  const setTime = (matchId, value) => update({ tournament: withSchedule(tournament, matchId, value) })
   const saveScore = (id, sets) => apply(withScore(tournament, id, sets), { scored: true })
 
   // Host's order for group players still tied after head-to-head
@@ -98,9 +111,10 @@ export default function Host({ startAtHome = false }) {
         {!home && (
           <LiveControls
             room={state.room}
+            lastRoom={state.lastRoom}
             tournament={tournament}
             theme={theme.id}
-            onRoomChange={(room) => update({ room })}
+            onRoomChange={changeRoom}
             cheers={state.cheers}
             scoring={scoringId}
             onCheersChange={(cheers) => update({ cheers })}
@@ -122,8 +136,8 @@ export default function Host({ startAtHome = false }) {
                 setConfirm({
                   title: 'Start a new tournament?',
                   message: hasResults
-                    ? 'The current bracket and its results will be lost. Your player list is kept.'
-                    : 'The current bracket will be closed. Your player list is kept.',
+                    ? `The current bracket and its results will be lost. Your ${state.entrants === 'teams' ? 'team' : 'player'} list is kept.`
+                    : `The current bracket will be closed. Your ${state.entrants === 'teams' ? 'team' : 'player'} list is kept.`,
                   label: 'Start new',
                   action: newTournament,
                 })
@@ -143,6 +157,8 @@ export default function Host({ startAtHome = false }) {
           onReorder={reorder}
           onRename={rename}
           onRedate={redate}
+          onInfo={editInfo}
+          onTime={setTime}
           onScore={saveScore}
           onScoringChange={setScoringId}
           defaultName={theme.defaultName}

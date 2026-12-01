@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import { isTournament } from './bracket'
 import { GROUP_SIZES } from './groups'
+import { MAX_COURTS, MAX_COURT_NAME } from './courts'
 
 // The host's state (names, options, bracket, room code), saved in localStorage.
 const KEY = 'tennis-bracket'
 const START = {
   name: '', // tournament name; empty = default name
   date: '', // "YYYY-MM-DD"; empty = today
+  info: '', // tournament info (free text, optional)
+  courts: [], // court names for the next tournament (optional)
+  entrants: 'players', // or 'teams': only changes the wording
   text: '',
   mode: 'shuffle',
   consolation: false,
@@ -17,6 +21,7 @@ const START = {
   advance: 2,
   tournament: null,
   room: null,
+  lastRoom: null, // the code last used to go live, suggested again next time
   cheers: true, // viewers can send cheers while live
 }
 
@@ -26,10 +31,14 @@ function load() {
     if (!isTournament(saved.tournament)) saved.tournament = null
     if (typeof saved.text !== 'string') saved.text = ''
     if (typeof saved.name !== 'string') saved.name = ''
+    if (typeof saved.info !== 'string') saved.info = ''
+    if (!Array.isArray(saved.courts) || saved.courts.length > MAX_COURTS || !saved.courts.every((c) => typeof c === 'string' && c.length <= MAX_COURT_NAME))
+      saved.courts = []
     if (!/^\d{4}-\d{2}-\d{2}$/.test(saved.date)) saved.date = ''
     // Settings from an older version, or edited by hand, fall back to defaults
     const allowed = (value, options, fallback) => (options.includes(value) ? value : fallback)
     saved.mode = allowed(saved.mode, ['shuffle', 'rank'], START.mode)
+    saved.entrants = allowed(saved.entrants, ['players', 'teams'], START.entrants)
     saved.format = allowed(saved.format, ['knockout', 'groups'], START.format)
     saved.groupSize = allowed(saved.groupSize, [...GROUP_SIZES, 'all'], START.groupSize)
     saved.advance = allowed(saved.advance, [1, 2, 3, 'all'], START.advance)
@@ -37,6 +46,7 @@ function load() {
     saved.scoring = saved.scoring === true
     saved.scoreTiebreak = saved.scoreTiebreak === true
     if (typeof saved.room !== 'string') saved.room = null
+    if (typeof saved.lastRoom !== 'string' || !/^[A-Z0-9]{6}$/.test(saved.lastRoom)) saved.lastRoom = null
     saved.cheers = saved.cheers !== false
     return saved
   } catch {

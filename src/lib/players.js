@@ -4,7 +4,7 @@ import { isPoolPlay } from './groups'
 const isReal = (p) => p && p !== BYE
 
 // Where a player stands in one bracket (main draw or consolation):
-//   { state: 'champion' } | { state: 'out', round } | { state: 'in', round, opponent } | null (not in it)
+//   { state: 'champion' } | { state: 'out', round } | { state: 'in', round, opponent, matchId } | null (not in it)
 function bracketStatus(rounds, name) {
   if (!rounds) return null
   let last = null
@@ -19,7 +19,7 @@ function bracketStatus(rounds, name) {
   if (m.winner === name) return { state: 'champion' } // won their latest match = won the final
   if (isReal(m.winner)) return { state: 'out', round }
   const opponent = m.a === name ? m.b : m.a
-  return { state: 'in', round, opponent: isReal(opponent) ? opponent : null }
+  return { state: 'in', round, opponent: isReal(opponent) ? opponent : null, matchId: m.id }
 }
 
 // One summary per player, for the Players tab.
@@ -50,6 +50,10 @@ export function playerSummaries(t, { groups, main, consolation }) {
         wins: g.table[place].w,
         losses: g.table[place].l,
         done: g.done,
+        // group matches still to play: [{ id, opponent }]
+        upcoming: g.matches
+          .filter((m) => !m.winner && (m.a === name || m.b === name))
+          .map((m) => ({ id: m.id, opponent: m.a === name ? m.b : m.a })),
         out: g.done && !isPoolPlay(t.advance) && place >= t.advance && !!main, // didn't make the Main Draw
         // Round robin with no Main Draw: the group winner is the champion (once any tie at the top is settled)
         champion:

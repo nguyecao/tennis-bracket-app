@@ -172,7 +172,7 @@ textarea {
   white-space: pre; /* one name per line, no wrapping, so numbers stay lined up */
 }
 
-.options { display: grid; gap: 0.6rem; margin-bottom: 1.2rem; }
+.options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; margin-bottom: 1.2rem; }
 .options label { display: flex; gap: 0.5rem; align-items: center; cursor: pointer; }
 .options input { accent-color: var(--court); width: 1.1rem; height: 1.1rem; }
 .options input:is([type='radio'], [type='checkbox']) { cursor: pointer; } /* same as their labels */
@@ -247,14 +247,14 @@ textarea {
   border-right-width: 2px;
 }
 .round:not(:last-child) .slot:nth-child(odd)::after {
-  top: 50%;
+  top: calc(50% - 1px); /* 2px lines centred on the middle, like the divider between the players */
   bottom: 0;
   border-top-width: 2px;
   border-top-right-radius: 8px;
 }
 .round:not(:last-child) .slot:nth-child(even)::after {
   top: 0;
-  bottom: 50%;
+  bottom: calc(50% - 1px);
   border-bottom-width: 2px;
   border-bottom-right-radius: 8px;
 }
@@ -265,7 +265,7 @@ textarea {
   position: absolute;
   left: calc(var(--gap) / -2);
   width: calc(var(--gap) / 2 + 4px); /* ends 4px under the match */
-  top: 50%;
+  top: calc(50% - 1px);
   border-top: 2px solid var(--bracket-line);
 }
 
@@ -279,9 +279,10 @@ textarea {
   pointer-events: none;
 }
 .path-out { right: calc(var(--gap) / -2); border-right-width: 2px; }
-.slot:nth-child(odd) > .path-out { top: 50%; bottom: 0; border-top-width: 2px; border-top-right-radius: 8px; }
-.slot:nth-child(even) > .path-out { top: 0; bottom: 50%; border-bottom-width: 2px; border-bottom-right-radius: 8px; }
-.path-in { left: calc(var(--gap) / -2); top: 50%; border-top-width: 2px; }
+/* Each reaches 1px past the slot's edge, filling the corner where it meets the line into the next match */
+.slot:nth-child(odd) > .path-out { top: calc(50% - 1px); bottom: -1px; border-top-width: 2px; border-top-right-radius: 8px; }
+.slot:nth-child(even) > .path-out { top: -1px; bottom: calc(50% - 1px); border-bottom-width: 2px; border-bottom-right-radius: 8px; }
+.path-in { left: calc(var(--gap) / -2); top: calc(50% - 1px); border-top-width: 2px; }
 
 /* When a winner is picked: draw the elbow out of the match, then the line into the next
    match, then the player's name slides into place */
@@ -541,10 +542,17 @@ button.resume {
 .group-options {
   display: grid;
   gap: 0.6rem;
+  min-width: 0;
   margin: 0.25rem 0 0 1.6rem;
 }
-.group-options label { display: grid; gap: 0.3rem; font-size: 0.95rem; cursor: default; }
+.group-options label { display: grid; gap: 0.3rem; min-width: 0; font-size: 0.95rem; cursor: default; }
 .group-options select {
+  /* fill the card's width and no more: a select otherwise insists on fitting its longest
+     option, which pushes it off the card on narrow phones (long options get "…") */
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
   font: inherit;
   padding: 0.5rem 0.6rem;
   border: 2px solid #cfd8d3;
@@ -811,6 +819,7 @@ button.resume {
 .pl-status.alive { color: var(--court); font-weight: 600; }
 .pl-status.out { color: #8a9a91; }
 .pl-status.champ-line { color: var(--ink); font-weight: 700; }
+.pl-status.time-line { color: var(--accent); font-weight: 700; white-space: normal; } /* wraps rather than cutting off a court name */
 .pl-record { font-variant-numeric: tabular-nums; font-weight: 700; color: #5b6b62; }
 
 /* Tournament name + date in setup */
@@ -966,6 +975,7 @@ button.resume {
 /* In the bracket, add the same space above a match as its score bar takes below, so the
    bracket lines still meet the line between the two players */
 .slot > .match:has(> .score-bar) { margin-top: 1.45rem; }
+.slot > .match.bar-space { margin-top: 1.45rem; margin-bottom: 1.45rem; } /* a bye: same height as a match with a score bar */
 
 /* Score editor */
 .score-table { width: 100%; border-collapse: collapse; margin-bottom: 0.75rem; }
@@ -1131,7 +1141,7 @@ button:not(.player):not(.score-bar):not(:disabled):active { transform: scale(0.9
   transition: grid-template-rows 0.28s ease, margin-top 0.28s ease, opacity 0.2s ease;
 }
 .reveal.open { grid-template-rows: 1fr; margin-top: 0; opacity: 1; }
-.reveal > div { min-height: 0; overflow: clip; overflow-clip-margin: 4px; } /* room for focus rings */
+.reveal > div { min-height: 0; min-width: 0; overflow: clip; overflow-clip-margin: 4px; } /* room for focus rings */
 @media (prefers-reduced-motion: reduce) { .reveal { transition: none; } }
 
 /* Viewer waiting for the host: a bouncing tennis ball, centered in the page */
@@ -1672,3 +1682,195 @@ body:has(.cheer-fab) .app { padding-bottom: 7rem; } /* so the button never hides
 .cant-connect ul { margin: 0 0 1.1rem; padding-left: 1.2rem; text-align: left; color: #4f5f56; font-size: 0.92rem; line-height: 1.5; }
 .cant-connect button { min-width: 8rem; }
 .cant-connect-bar { color: var(--line); background: rgba(255, 255, 255, 0.14); }
+
+/* ---------- Tournament info (under the title) ---------- */
+.tournament-info { margin-top: 0.5rem; max-width: 62ch; color: var(--line); }
+.info-text {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  white-space: pre-line; /* keep the host's line breaks */
+  overflow-wrap: anywhere;
+  opacity: 0.92;
+  /* long info: show about 3 lines until "Show more" */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.info-text.open { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+.info-text a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.info-text a:hover { color: var(--ball); }
+.info-actions { display: flex; gap: 1rem; margin-top: 0.2rem; }
+.tournament-info .text-button {
+  padding: 0.15rem 0;
+  border: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--line);
+  background: none;
+  opacity: 0.75;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tournament-info .text-button:hover, .tournament-info .text-button:focus-visible { opacity: 1; }
+.tournament-info .add-info { text-decoration: none; }
+
+/* Info boxes (setup page and the host's edit box): plain text boxes, not the numbered player list */
+textarea.info-input {
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid #cfd8d3;
+  border-radius: 8px;
+  font: inherit;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  resize: vertical;
+  box-sizing: border-box;
+  background: #fff;
+}
+textarea.info-input:focus { border-color: var(--court); outline: none; }
+.modal textarea.info-input { margin-bottom: 0.25rem; min-width: min(28rem, 75vw); }
+.info-count { margin: 0 0 0.5rem; font-size: 0.8rem; text-align: right; }
+
+/* ---------- Match times ---------- */
+/* Each match gets a strip above it for its time (or the host's "+ Time"). In the bracket the
+   same space is added below too (unless the score bar already fills it), so the match stays
+   centred and the bracket lines still meet the line between its two players. */
+.slot > .match.timed { margin-top: 1.45rem; }
+.slot > .match.timed:not(:has(> .score-bar)) { margin-bottom: 1.45rem; }
+.group-matches .match.timed { margin-top: 1.45rem; position: relative; }
+.group-matches .match.timed + .match.timed { margin-top: 1.55rem; }
+.match-time {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  max-width: calc(100% + 4px);
+  margin-bottom: 2px;
+  padding: 0.1rem 0.25rem;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  color: var(--accent);
+  background: none;
+}
+button.match-time:hover, button.match-time:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.match-time.add { font-weight: 600; opacity: 0.55; }
+.match-time.add:hover, .match-time.add:focus-visible { opacity: 1; }
+
+/* The time editor */
+.time-match { margin: 0 0 0.9rem; overflow-wrap: anywhere; }
+.time-field { display: grid; gap: 0.35rem; font-weight: 600; }
+.time-field input {
+  font: inherit;
+  font-size: 1.15rem;
+  padding: 0.5rem 0.6rem;
+  border: 2px solid #cfd8d3;
+  border-radius: 8px;
+  max-width: 12rem;
+}
+.time-field input:focus { border-color: var(--court); outline: none; }
+.remove-time { display: block; margin: -0.5rem 0 1.1rem; padding-left: 0; color: var(--danger); }
+.time-fields { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; margin-bottom: 1.4rem; } /* room above the buttons */
+.time-fields .time-field { flex: 1 1 9rem; min-width: 0; }
+.time-field select {
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 0.55rem 0.5rem;
+  border: 2px solid #cfd8d3;
+  border-radius: 8px;
+  background: #fff;
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.time-field select:focus { border-color: var(--court); outline: none; }
+/* Long court names: the label cuts off with "…" rather than spilling past the match */
+.match-time > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Players or teams (setup) */
+.entrant-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.1rem; margin-bottom: 0.9rem; }
+.entrant-choice label { display: flex; gap: 0.45rem; align-items: center; cursor: pointer; font-weight: 400; }
+.entrant-choice input { accent-color: var(--court); width: 1.1rem; height: 1.1rem; margin: 0; cursor: pointer; }
+
+/* ---------- Courts (setup) ---------- */
+.court-setup { display: grid; gap: 0.5rem; margin-bottom: 1.2rem; }
+.court-hint { margin: 0; font-size: 0.9rem; }
+.court-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: 0.45rem;
+}
+.court-list li { display: flex; align-items: center; min-width: 0; }
+.court-list input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 0.45rem 0.55rem;
+  border: 2px solid #cfd8d3;
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+}
+.court-list input:focus { border-color: var(--court); outline: none; }
+.court-list input:focus + .court-remove { border-color: var(--court); }
+.court-list input.dupe { border-color: var(--danger); }
+.court-remove {
+  align-self: stretch;
+  padding: 0 0.65rem;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: #5b6b62;
+  background: #f1f4f2;
+  border: 2px solid #cfd8d3;
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+}
+.court-remove:hover, .court-remove:focus-visible { color: var(--danger); }
+.add-court { justify-self: start; padding-left: 0; }
+
+/* ---------- Go live: room code ---------- */
+.code-help { margin: 0 0 0.9rem; }
+.code-notice {
+  margin: 0 0 0.9rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--ink);
+}
+.code-row { display: flex; gap: 0.5rem; margin-top: 0.35rem; }
+.code-input {
+  flex: 1;
+  min-width: 0;
+  max-width: 12rem;
+  font: inherit;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  padding: 0.45rem 0.6rem;
+  border: 2px solid #cfd8d3;
+  border-radius: 8px;
+}
+.code-input:focus { border-color: var(--court); outline: none; }
+.code-input:disabled { opacity: 0.6; }
+.code-shuffle { display: inline-flex; align-items: center; justify-content: center; padding: 0 0.85rem; color: var(--court); border-color: #cfd8d3; border-radius: 8px; }
+.shuffle-icon { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.code-shuffle:hover, .code-shuffle:focus-visible { border-color: var(--court); }
+.code-shuffle:disabled { opacity: 0.5; cursor: default; }
+.code-msg { min-height: 1.4em; margin: 0.5rem 0 0; font-size: 0.9rem; color: #5b6b62; }
+.code-msg.error { color: var(--danger); }

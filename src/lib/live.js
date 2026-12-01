@@ -39,6 +39,42 @@ export function makeCode() {
   return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
 }
 
+// Claim a room code before going live: registers it with the room server, which only lets one
+// browser hold a code at a time. Resolves 'ok' (the code is ours: the claimed peer is handed
+// to useHost, so the room starts without a gap), 'taken' (someone else is live with it right
+// now) or 'error' (couldn't reach the server). signal: abort if the host gives up.
+const CLAIM_TIMEOUT_MS = 12000
+const claimed = new Map() // code -> Peer, waiting for useHost to pick it up
+export async function claimCode(code, signal) {
+  const options = await peerOptions()
+  if (signal?.aborted) return 'aborted'
+  return new Promise((resolve) => {
+    const p = new Peer(PREFIX + code, options)
+    let done = false
+    const finish = (result) => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+      if (result === 'ok') {
+        claimed.get(code)?.destroy()
+        claimed.set(code, p)
+      } else p.destroy()
+      resolve(result)
+    }
+    const abort = () => finish('aborted')
+    const timer = setTimeout(() => finish('error'), CLAIM_TIMEOUT_MS)
+    signal?.addEventListener('abort', abort)
+    p.on('open', () => finish('ok'))
+    p.on('error', (err) => finish(err?.type === 'unavailable-id' ? 'taken' : 'error'))
+  })
+}
+
+// Refused because the code is held: after a refresh (or a phone that slept) that's usually our
+// own old connection, which the server can keep for up to ~90 s, so keep retrying. Refused this
+// long in a row: someone else took the code while we were away.
+const TAKEN_MS = 120000
+
 export const cleanCode = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
 
 export const roomLink = (code) => `${location.origin}${location.pathname}#room=${code}`
@@ -64,6 +100,8 @@ const isMessage = (m) =>
 
 // Host: broadcast the tournament (and theme) to everyone in the room. The only thing viewers
 // can send back is a cheer, so only the host can change results.
+// status: 'off', 'connecting', 'live', 'elsewhere' (another tab of this browser is hosting it),
+// or 'taken' (someone else holds the code; pick a new one).
 export function useHost(code, tournament, theme, cheers = true, scoring = null) {
   const [status, setStatus] = useState('off')
   const [viewers, setViewers] = useState(0)
@@ -76,18 +114,35 @@ export function useHost(code, tournament, theme, cheers = true, scoring = null) 
     let peer, timer
     let stopped = false
     let stopRelayRetry = () => {}
+    let refusedSince = null // when the server first refused the code (in this run of refusals)
     const sync = () => setViewers(conns.current.length)
 
     async function start() {
       setStatus('connecting')
-      const options = await peerOptions()
-      if (stopped) return
-      const p = (peer = new Peer(PREFIX + code, options))
+      // Just claimed in the Go live box: use that peer, already open, instead of a new one
+      const ready = claimed.get(code)
+      claimed.delete(code)
+      const p = (peer = ready && !ready.destroyed ? ready : new Peer(PREFIX + code, await peerOptions()))
+      if (stopped) return p.destroy()
       stopRelayRetry()
       stopRelayRetry = keepTryingRelay(p)
-      p.on('open', () => setStatus('live'))
+      const opened = () => {
+        refusedSince = null
+        setStatus('live')
+      }
+      if (p.open) opened()
+      p.on('open', opened)
       keepAlive(p, () => stopped, () => setStatus('connecting'))
-      p.on('error', () => {
+      p.on('error', (err) => {
+        if (err?.type === 'unavailable-id') {
+          refusedSince ??= Date.now()
+          if (Date.now() - refusedSince > TAKEN_MS) {
+            stopped = true // stop retrying; the host picks a new code
+            p.destroy()
+            setStatus('taken')
+            return
+          }
+        }
         // Fatal errors destroy the peer (e.g. the code is still held from a refresh):
         // start over in a few seconds. Other errors only affect one viewer.
         setTimeout(() => {

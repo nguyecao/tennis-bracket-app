@@ -1,0 +1,57 @@
+import { useState } from 'react'
+import Modal from './Modal'
+import { BYE } from '../lib/bracket'
+
+// Host: set or change a match's time and court.
+// value: { time: "HH:MM" | null, court: name | null }. courts: the tournament's courts (may be empty).
+// onSave({ time, court }): '' for either one removes it.
+// where: e.g. "Quarterfinals" or "Group A · Round 2", shown under the players.
+export default function TimeEditor({ match, value, courts = [], where, onSave, onClose }) {
+  const [time, setTime] = useState(value?.time || '')
+  const [court, setCourt] = useState(value?.court || '')
+  const name = (p) => (p && p !== BYE ? p : 'TBD')
+  const hasCourts = courts.length > 0
+  // a court from before the list changed still shows as a choice
+  const options = court && !courts.includes(court) ? [...courts, court] : courts
+  const save = () => onSave({ time, court })
+  const isSet = value?.time || value?.court
+
+  return (
+    <Modal title={hasCourts ? 'Time & court' : 'Match time'} confirmLabel="Save" onConfirm={save} onClose={onClose}>
+      <p className="time-match">
+        <strong>{name(match.a)}</strong> vs <strong>{name(match.b)}</strong>
+        {where && <span className="muted"> · {where}</span>}
+      </p>
+      <div className="time-fields">
+        <label className="time-field">
+          Time
+          <input
+            type="time"
+            value={time}
+            autoFocus
+            onChange={(e) => setTime(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && save()}
+          />
+        </label>
+        {hasCourts && (
+          <label className="time-field">
+            Court
+            <select value={court} onChange={(e) => setCourt(e.target.value)}>
+              <option value="">No court</option>
+              {options.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {isSet && (
+        <button className="text-button remove-time" onClick={() => onSave({ time: '', court: '' })}>
+          {hasCourts ? 'Clear time & court' : 'Remove time'}
+        </button>
+      )}
+    </Modal>
+  )
+}

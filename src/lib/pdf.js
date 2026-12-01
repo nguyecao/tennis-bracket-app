@@ -4,10 +4,13 @@
 import { BYE, getBrackets, roundName } from './bracket'
 import { groupWord, isPoolPlay } from './groups'
 import { formatDay, isDay, dayFromTimestamp } from './dates'
+import { formatTime } from './times'
 
 const PAGE = { w: 612, h: 792 } // US Letter, portrait, in points
 const M = 36 // margin
 const TOP = 92 // where content starts (below the page header)
+const INFO_LINE = 11.5 // line height of the tournament info on page 1
+const INFO_MAX_LINES = 8 // longer info is cut short (it's all on screen in the app)
 const BOTTOM = 48 // room for the footer
 const SECTION = 32 // draws bigger than this are split into sections of 32 lines
 const INK = [27, 42, 34]
@@ -20,14 +23,21 @@ export async function downloadPdf(t, { name, accent }) {
   const color = hexToRgb(accent) || [45, 106, 79]
   const b = getBrackets(t)
   const day = isDay(t.date) ? t.date : t.created ? dayFromTimestamp(t.created) : null
+  const sched = scheduleFor(t)
   const seedOf = b.drawSeeds
     ? (n) => b.drawSeeds[n] || null
     : (n) => (t.seeds ? t.seeds.indexOf(n) + 1 || null : null)
 
+  // Tournament info goes on page 1, under the name and date; that page's content starts lower
+  const info = infoLines(doc, t.info)
+  const infoSpace = info.length ? info.length * INFO_LINE + 8 : 0
+
   const pages = [] // section title for each page, filled in as pages are added
+  // Start a page; returns where its content starts
   const newPage = (title) => {
     if (pages.length) doc.addPage()
     pages.push(title)
+    return pages.length === 1 ? TOP + infoSpace : TOP
   }
 
   if (b.groups) {
@@ -36,10 +46,10 @@ export async function downloadPdf(t, { name, accent }) {
       : b.groups.length === 1 && !b.main
         ? 'Round Robin'
         : 'Group Stage'
-    drawGroups(doc, b.groups, t, stage, newPage)
+    drawGroups(doc, b.groups, t, stage, newPage, sched)
   }
-  if (b.main) drawDraw(doc, b.main, { title: 'Main Draw', seedOf, labels: b.labels, color, newPage })
-  if (b.consolation) drawDraw(doc, b.consolation, { title: 'Consolation', seedOf: () => null, color, newPage })
+  if (b.main) drawDraw(doc, b.main, { title: 'Main Draw', seedOf, labels: b.labels, color, newPage, sched })
+  if (b.consolation) drawDraw(doc, b.consolation, { title: 'Consolation', seedOf: () => null, color, newPage, sched })
 
   // Header and footer on every page
   const saved = new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -56,6 +66,7 @@ export async function downloadPdf(t, { name, accent }) {
     doc.text(title, PAGE.w - M, 44, { align: 'right' })
     doc.setDrawColor(...color).setLineWidth(1.5)
     doc.line(M, 70, PAGE.w - M, 70)
+    if (i === 0) drawInfo(doc, info)
 
     doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GREY)
     doc.text(`Results as of ${saved} · TENNIS.live`, M, PAGE.h - 24)
@@ -69,33 +80,33 @@ export async function downloadPdf(t, { name, accent }) {
 
 // One bracket. Small draws fit on one page; bigger ones get a page per section of 32,
 // then a final page that takes the section winners through to the champion.
-function drawDraw(doc, rounds, { title, seedOf, labels, color, newPage }) {
+function drawDraw(doc, rounds, { title, seedOf, labels, color, newPage, sched }) {
   const slots = rounds[0].length * 2
   const label = (i) => labels?.[i] || null
   if (slots <= SECTION) {
-    newPage(title)
-    drawBlock(doc, rounds, 0, rounds.length, 0, rounds[0].length, { seedOf, label, color, number: true })
+    const top = newPage(title)
+    drawBlock(doc, rounds, 0, rounds.length, 0, rounds[0].length, { seedOf, label, color, sched, number: true, pageTop: top })
     return
   }
   const perSection = SECTION / 2 // first-round matches per section
   const sectionRounds = Math.log2(SECTION) // rounds played inside a section
   const sections = rounds[0].length / perSection
   for (let s = 0; s < sections; s++) {
-    newPage(`${title} · Section ${s + 1} of ${sections}`)
-    drawBlock(doc, rounds, 0, sectionRounds, s * perSection, perSection, { seedOf, label, color, number: true })
+    const top = newPage(`${title} · Section ${s + 1} of ${sections}`)
+    drawBlock(doc, rounds, 0, sectionRounds, s * perSection, perSection, { seedOf, label, color, sched, number: true, pageTop: top })
   }
-  newPage(`${title} · Finals`)
+  const top = newPage(`${title} · Finals`)
   const r0 = sectionRounds
-  drawBlock(doc, rounds, r0, rounds.length - r0, 0, rounds[r0].length, { seedOf, label: () => null, color })
+  drawBlock(doc, rounds, r0, rounds.length - r0, 0, rounds[r0].length, { seedOf, label: () => null, color, sched, pageTop: top })
 }
 
 // Draw `count` rounds starting at round r0, for matches [first, first + n) of round r0.
 // Column 0 lists the players in those matches; each next column holds the winners,
-// with the score written under the winner's line.
-function drawBlock(doc, rounds, r0, count, first, n, { seedOf, label, color, number }) {
+// with the score written under the winner's line (or, still to play, its time and court).
+function drawBlock(doc, rounds, r0, count, first, n, { seedOf, label, color, sched, number, pageTop = TOP }) {
   const entries = rounds[r0].slice(first, first + n).flatMap((m) => [m.a, m.b])
   const rows = entries.length
-  const height = PAGE.h - TOP - BOTTOM - 14
+  const height = PAGE.h - pageTop - BOTTOM - 14
   const gap = Math.min(height / rows, 64) // small draws spread out, big ones pack in
   const font = Math.max(6.5, Math.min(10.5, gap * 0.48))
   const width = PAGE.w - 2 * M
@@ -105,14 +116,14 @@ function drawBlock(doc, rounds, r0, count, first, n, { seedOf, label, color, num
   const w = (c) => (c === 0 ? col0 : colW) - 4 // room for text
   // Lines run right up to the next column's connector (the champion's line stops short)
   const end = (c) => x(c) + (c === 0 ? col0 : colW) - (c === count ? 4 : 0)
-  const top = TOP + 14
+  const top = pageTop + 14
 
   // Round names above the columns
   doc.setFont('helvetica', 'bold').setFontSize(7.5).setTextColor(...color)
   for (let c = 0; c <= count; c++) {
     const next = rounds[r0 + c]
     const head = next ? roundName(next.length) : 'Champion'
-    doc.text(head.toUpperCase(), x(c), TOP + 2)
+    doc.text(head.toUpperCase(), x(c), pageTop + 2)
   }
 
   // Column 0: the players
@@ -156,9 +167,11 @@ function drawBlock(doc, rounds, r0, count, first, n, { seedOf, label, color, num
         hideBye: true,
       })
       const score = m.winner && m.winner !== BYE && m.score ? scoreText(m) : ''
-      if (score) {
-        doc.setFont('helvetica', 'normal').setFontSize(Math.max(6, font - 1.5)).setTextColor(...GREY)
-        doc.text(fit(doc, score, w(c) - 4), x(c) + 3, y + Math.max(7, font))
+      const when = score ? '' : sched?.(m)
+      if (score || when) {
+        doc.setFont('helvetica', score ? 'normal' : 'bold').setFontSize(Math.max(6, font - 1.5))
+        doc.setTextColor(...(score ? GREY : color))
+        doc.text(fit(doc, score || when, w(c) - 4), x(c) + 3, y + Math.max(7, font))
       }
     })
     ys = next
@@ -198,7 +211,7 @@ function scoreText(m) {
 
 // ---------- Groups ----------
 
-function drawGroups(doc, groups, t, stage, newPage) {
+function drawGroups(doc, groups, t, stage, newPage, sched) {
   const word = groupWord(t.advance)
   const pools = isPoolPlay(t.advance)
   const diffs = t.scoring && t.scoreTiebreak
@@ -207,21 +220,21 @@ function drawGroups(doc, groups, t, stage, newPage) {
   const line = 12.5
   const heightOf = (g) => 22 + (g.players.length + 1) * line + 12 + g.matches.length * 11.5 + 18
 
-  newPage(stage)
-  let y = TOP
+  let pageTop = newPage(stage)
+  let y = pageTop
   for (let i = 0; i < groups.length; i += 2) {
     const pair = groups.slice(i, i + 2)
     const h = Math.max(...pair.map(heightOf))
-    if (y + h > PAGE.h - BOTTOM && y > TOP) {
-      newPage(stage)
-      y = TOP
+    if (y + h > PAGE.h - BOTTOM && y > pageTop) {
+      pageTop = newPage(stage)
+      y = pageTop
     }
-    pair.forEach((g, k) => drawGroup(doc, g, M + k * (blockW + colGap), y, blockW, { word, pools, diffs, advance: t.advance, line }))
+    pair.forEach((g, k) => drawGroup(doc, g, M + k * (blockW + colGap), y, blockW, { word, pools, diffs, advance: t.advance, line, teams: t.entrants === 'teams', sched }))
     y += h
   }
 }
 
-function drawGroup(doc, g, x, y, w, { word, pools, diffs, advance, line }) {
+function drawGroup(doc, g, x, y, w, { word, pools, diffs, advance, line, teams, sched }) {
   doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(...INK)
   doc.text(`${word} ${g.name}`, x, y + 10)
   doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GREY)
@@ -235,7 +248,7 @@ function drawGroup(doc, g, x, y, w, { word, pools, diffs, advance, line }) {
   let ty = y + 26
   doc.setFont('helvetica', 'bold').setFontSize(7.5).setTextColor(...GREY)
   doc.text('#', x + 2, ty)
-  doc.text('PLAYER', x + 16, ty)
+  doc.text(teams ? 'TEAM' : 'PLAYER', x + 16, ty)
   cols.forEach(([label], k) => doc.text(label, rightEdges[k], ty, { align: 'right' }))
   doc.setDrawColor(...RULE).setLineWidth(0.5)
   doc.line(x, ty + 3, x + w, ty + 3)
@@ -276,13 +289,61 @@ function drawGroup(doc, g, x, y, w, { word, pools, diffs, advance, line }) {
         doc.text(score, x + w, ty, { align: 'right' })
       }
     } else {
+      // Still to play: its time and court on the right, where a score would go
+      const when = sched?.(m) || ''
+      doc.setFont('helvetica', 'bold')
+      const whenW = when ? doc.getTextWidth(when) + 8 : 0
       doc.setFont('helvetica', 'normal').setTextColor(...GREY)
-      doc.text(fit(doc, `${clean(m.a)} vs ${clean(m.b)}`, w), x, ty)
+      doc.text(fit(doc, `${clean(m.a)} vs ${clean(m.b)}`, w - whenW), x, ty)
+      if (when) {
+        doc.setFont('helvetica', 'bold').setTextColor(...INK)
+        doc.text(when, x + w, ty, { align: 'right' })
+      }
     }
   }
 }
 
+// ---------- Tournament info (page 1) ----------
+
+// The info as lines that fit the page width (line breaks kept), cut to INFO_MAX_LINES
+function infoLines(doc, text) {
+  const value = (text || '').trim()
+  if (!value) return []
+  doc.setFont('helvetica', 'normal').setFontSize(9.5)
+  // Keep the host's line breaks: wrap each line on its own (clean() would turn breaks into "?")
+  const lines = value.split(/\r?\n/).flatMap((line) => (line.trim() ? doc.splitTextToSize(clean(line), PAGE.w - 2 * M) : ['']))
+  if (lines.length <= INFO_MAX_LINES) return lines
+  const kept = lines.slice(0, INFO_MAX_LINES)
+  kept[kept.length - 1] = fit(doc, `${kept[kept.length - 1]} ...`, PAGE.w - 2 * M)
+  return kept
+}
+
+// Draw it under the header line; web addresses are clickable
+function drawInfo(doc, lines) {
+  doc.setFont('helvetica', 'normal').setFontSize(9.5).setTextColor(60, 74, 66)
+  lines.forEach((line, i) => {
+    const y = 86 + i * INFO_LINE
+    doc.text(line, M, y)
+    for (const m of line.matchAll(/\b(https?:\/\/[^\s<>"]+|www\.[^\s<>"]+)/gi)) {
+      const url = m[0].replace(/[.,;:!?)\]'"]+$/, '')
+      const x = M + doc.getTextWidth(line.slice(0, m.index))
+      doc.link(x, y - 8, doc.getTextWidth(url), 10, { url: /^https?:/i.test(url) ? url : `https://${url}` })
+    }
+  })
+}
+
 // ---------- Helpers ----------
+
+// A match's time and court, e.g. "9:30 AM · Court 2", for matches still to be played
+function scheduleFor(t) {
+  return (m) => {
+    if (!m || m.winner || m.a === BYE || m.b === BYE) return ''
+    const time = t.times?.[m.id] ? formatTime(t.times[m.id]) : ''
+    const court = t.matchCourts?.[m.id] || ''
+    // Some browsers put a narrow space before AM/PM, which the PDF font doesn't have
+    return clean([time, court].filter(Boolean).join(' · ').replace(/[\u202f\u2009]/g, ' '))
+  }
+}
 
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `-${-n}` : '0')
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatDay, dayFromTimestamp, isDay } from '../lib/dates'
+import TournamentInfo from './TournamentInfo'
 
 export const DEFAULT_NAME = 'Tennis Tournament'
 const MAX_LENGTH = 80
@@ -19,7 +20,8 @@ function PencilIcon() {
   )
 }
 
-export default function TournamentTitle({ name, date, created, onRename, onRedate, defaultName = DEFAULT_NAME }) {
+// info / onInfo: the tournament info text under the date, and (host) saving a new one
+export default function TournamentTitle({ name, date, created, onRename, onRedate, info, onInfo, defaultName = DEFAULT_NAME }) {
   const shown = name?.trim() || defaultName
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
@@ -99,6 +101,7 @@ export default function TournamentTitle({ name, date, created, onRename, onRedat
       ) : (
         day && <p>{formatDay(day)}</p>
       )}
+      <TournamentInfo info={info} onEdit={onInfo} />
     </div>
   )
 }

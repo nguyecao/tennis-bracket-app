@@ -7,9 +7,11 @@ import GroupStage from './GroupStage'
 import TournamentTitle from './TournamentTitle'
 import QrCard from './QrShare'
 import ScoreEditor from './ScoreEditor'
+import TimeEditor from './TimeEditor'
 import Celebration, { useCelebrations } from './Celebration'
 import { AlertStack, useAlertsSetting, useMatchAlerts } from './MatchAlerts'
 import { isPoolPlay, groupWord } from '../lib/groups'
+import { entrantWords } from '../lib/entrants'
 
 // Tabs: [Group Stage] · Main Draw · Players. Leave out onPick / onReorder for a read-only (viewer) view.
 // defaultName: shown when the tournament has no name (depends on the theme).
@@ -23,6 +25,8 @@ export default function Tournament({
   onReorder,
   onRename,
   onRedate,
+  onInfo,
+  onTime,
   onScore,
   defaultName,
   shareRoom,
@@ -56,6 +60,21 @@ export default function Tournament({
       setPdf('failed')
     }
   }
+
+  // Match times and courts: shown once any match has one; the host can always add them (onTime)
+  const [timing, setTiming] = useState(null) // { match, where }: the match being scheduled
+  const courts = t.courts || []
+  const words = entrantWords(t.entrants)
+  const timesOn =
+    !!onTime || Object.keys(t.times || {}).length > 0 || Object.keys(t.matchCourts || {}).length > 0
+  const timeFor = timesOn
+    ? (m, where) => ({
+        value: t.times?.[m.id] || null,
+        court: t.matchCourts?.[m.id] || null,
+        addLabel: courts.length ? '+ Time & court' : '+ Time',
+        onEdit: onTime ? () => setTiming({ match: m, where }) : null,
+      })
+    : null
 
   // Score entry (host, when this tournament keeps score)
   const [scoring, setScoring] = useState(null) // the match being scored
@@ -156,6 +175,8 @@ export default function Tournament({
             created={t.created}
             onRename={onRename}
             onRedate={onRedate}
+            info={t.info}
+            onInfo={onInfo}
             defaultName={defaultName}
           />
           {/* Tabs on the left, Download PDF on the right */}
@@ -185,7 +206,7 @@ export default function Tournament({
                 </button>
               )}
               <button role="tab" aria-selected={tab === 'players'} onClick={() => switchTab('players')}>
-                Players <span className="tab-meta">{followed.size ? `★ ${followed.size}` : playerCount}</span>
+                {words.Many} <span className="tab-meta">{followed.size ? `★ ${followed.size}` : playerCount}</span>
               </button>
             </div>
             <button
@@ -210,6 +231,7 @@ export default function Tournament({
         {tab === 'players' ? (
           <Players
             t={t}
+            words={words}
             brackets={brackets}
             groupWord={groupWord(t.advance)}
             seedOf={seedOf}
@@ -222,6 +244,7 @@ export default function Tournament({
         ) : groups && (tab === 'groups' || !main) ? (
           <GroupStage
             groups={groups}
+            words={words}
             advance={t.advance}
             hasMainDraw={!!main}
             onPick={onPick}
@@ -229,6 +252,7 @@ export default function Tournament({
             seedOf={seedOf}
             followed={followed}
             onScore={openScore}
+            timeFor={timeFor}
             scoreTiebreak={!!(t.scoring && t.scoreTiebreak)}
             onShowMain={() => switchTab('main')}
           />
@@ -242,6 +266,7 @@ export default function Tournament({
               seedOf={drawSeedOf}
               followed={followed}
               onScore={openScore}
+              timeFor={timeFor}
               waiting={groups ? !groupsDone : false}
             />
             {consolation && (
@@ -252,6 +277,7 @@ export default function Tournament({
                 seedOf={drawSeedOf}
                 followed={followed}
                 onScore={openScore}
+                timeFor={timeFor}
                 waiting={groups ? !groupsDone : false}
               />
             )}
@@ -261,6 +287,7 @@ export default function Tournament({
 
       <AlertStack
         list={alerts.list}
+        words={words}
         onDismiss={alerts.dismiss}
         onDismissAll={alerts.dismissAll}
         onOpen={openMatch}
@@ -269,6 +296,20 @@ export default function Tournament({
           switchTab('players')
         }}
       />
+      {timing && (
+        <TimeEditor
+          match={timing.match}
+          value={{ time: t.times?.[timing.match.id], court: t.matchCourts?.[timing.match.id] }}
+          courts={courts}
+          where={timing.where}
+          onClose={() => setTiming(null)}
+          onSave={(value) => {
+            onTime(timing.match.id, value)
+            setTiming(null)
+          }}
+        />
+      )}
+
       {celebration.current && (
         <Celebration
           key={celebration.current.id}

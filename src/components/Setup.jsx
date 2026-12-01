@@ -1,19 +1,23 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { parseNames, nameError } from '../lib/names'
 import { planGroups, GROUP_SIZES, RECOMMENDED_GROUP_SIZE, MAX_SINGLE_GROUP } from '../lib/groups'
 import JoinRoom from './JoinRoom'
 import { today, isDay } from '../lib/dates'
+import { MAX_INFO } from '../lib/info'
+import { MAX_COURTS, MAX_COURT_NAME, nextCourtName } from '../lib/courts'
+import { entrantWords } from '../lib/entrants'
 
 // Name entry + options. Calls onGenerate(names) when the form is valid.
 // onResume (optional): shown when a saved bracket exists but we're on the home page.
 export default function Setup({ state, update, onGenerate, onResume, defaultName }) {
   const { name, date, text, mode, consolation, scoring, scoreTiebreak, format, groupSize, advance } = state
   const names = parseNames(text)
-  const groupInfo = format === 'groups' ? describeGroups(names.length, groupSize, advance) : null
+  const w = entrantWords(state.entrants)
+  const groupInfo = format === 'groups' ? describeGroups(names.length, groupSize, advance, w) : null
   const error = nameError(names) || groupInfo?.error || ''
 
   // Numbers shown beside each name (blank lines get none), kept scrolled with the box
-  const PLACEHOLDER = 'Roger\nRafa\nNovak\nSerena'
+  const PLACEHOLDER = state.entrants === 'teams' ? 'Smith / Jones\nLee / Park\nRiver City TC\nNorth High' : 'Roger\nRafa\nNovak\nSerena'
   const gutter = useRef(null)
   let count = 0
   const numbers = (text || PLACEHOLDER).split('\n').map((line) => (line.trim() ? ++count : null))
@@ -54,8 +58,36 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
             </div>
           </div>
 
+          <label htmlFor="tournament-info">
+            Tournament info <span className="muted">(optional)</span>
+          </label>
+          <textarea
+            id="tournament-info"
+            className="info-input"
+            rows={2}
+            maxLength={MAX_INFO}
+            value={state.info}
+            placeholder="Where and when, format, prizes, contact… Links work too."
+            onChange={(e) => update({ info: e.target.value })}
+          />
+
+          <div className="entrant-choice" role="radiogroup" aria-label="Who's entering">
+            <span className="option-title">Entering</span>
+            {['players', 'teams'].map((kind) => (
+              <label key={kind}>
+                <input
+                  type="radio"
+                  name="entrants"
+                  checked={(state.entrants || 'players') === kind}
+                  onChange={() => update({ entrants: kind })}
+                />
+                {kind === 'teams' ? 'Teams' : 'Players'}
+              </label>
+            ))}
+          </div>
+
           <label>
-            Players <span className="muted">({names.length} / 128, one per line)</span>
+            {w.Many} <span className="muted">({names.length} / 128, one per line)</span>
           </label>
           <div className="name-editor">
             <div className={`line-numbers${text ? '' : ' placeholder'}`} ref={gutter} aria-hidden="true">
@@ -84,7 +116,7 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
                 checked={mode === 'shuffle'}
                 onChange={() => update({ mode: 'shuffle' })}
               />
-              Shuffle players
+              Shuffle {w.many}
             </label>
             <label>
               <input type="radio" checked={mode === 'rank'} onChange={() => update({ mode: 'rank' })} />
@@ -123,7 +155,7 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
                   >
                     {GROUP_SIZES.map((n) => (
                       <option key={n} value={n}>
-                        Up to {n} players{n === RECOMMENDED_GROUP_SIZE ? ' (recommended)' : ''}
+                        Up to {n} {w.many}{n === RECOMMENDED_GROUP_SIZE ? ' (recommended)' : ''}
                       </option>
                     ))}
                     <option value="all">One group (everyone plays everyone)</option>
@@ -184,6 +216,8 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
             </Reveal>
           </div>
 
+          <Courts courts={state.courts || []} onChange={(courts) => update({ courts })} />
+
           {error && text.trim() && <p className="error">{error}</p>}
           <button className="primary big" disabled={!!error} onClick={() => onGenerate(names)}>
             Generate bracket
@@ -193,6 +227,75 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
 
       <JoinRoom />
     </section>
+  )
+}
+
+// Courts (optional): each new one is named "Court N"; rename freely ("Courts 3 & 4", "Stadium").
+// The host can then put matches on them.
+function Courts({ courts, onChange }) {
+  const list = useRef(null)
+  const added = useRef(false)
+  useEffect(() => {
+    if (!added.current) return
+    added.current = false
+    const inputs = list.current?.querySelectorAll('input')
+    inputs?.[inputs.length - 1]?.select() // ready to rename
+  }, [courts.length])
+  const set = (i, name) => onChange(courts.map((c, k) => (k === i ? name : c)))
+  const add = () => {
+    added.current = true
+    onChange([...courts, nextCourtName(courts)])
+  }
+  const dupes = new Set(
+    courts.map((c) => c.trim().toLowerCase()).filter((c, i, all) => c && all.indexOf(c) !== i),
+  )
+
+  return (
+    <div className="court-setup">
+      <span className="option-title">
+        Courts <span className="muted">(optional)</span>
+      </span>
+      {courts.length === 0 && (
+        <p className="muted court-hint">Add courts to show where each match is played.</p>
+      )}
+      {courts.length > 0 && (
+        <ol className="court-list" ref={list}>
+          {courts.map((c, i) => (
+            <li key={i}>
+              <input
+                value={c}
+                maxLength={MAX_COURT_NAME}
+                aria-label={`Court ${i + 1} name`}
+                placeholder={`Court ${i + 1}`}
+                className={dupes.has(c.trim().toLowerCase()) ? 'dupe' : ''}
+                onChange={(e) => set(i, e.target.value)}
+                // Enter in the last box: on to the next court
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return
+                  e.preventDefault()
+                  if (i === courts.length - 1 && courts.length < MAX_COURTS) add()
+                  else list.current?.querySelectorAll('input')[i + 1]?.focus()
+                }}
+              />
+              <button
+                className="court-remove"
+                aria-label={`Remove ${c.trim() || `court ${i + 1}`}`}
+                title="Remove"
+                onClick={() => onChange(courts.filter((_, k) => k !== i))}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      {dupes.size > 0 && <p className="muted court-hint">Courts with the same name are combined.</p>}
+      {courts.length < MAX_COURTS && (
+        <button className="text-button add-court" onClick={add}>
+          + Add court
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -207,18 +310,18 @@ function Reveal({ open, children }) {
 }
 
 // Plain-English summary of the group setup, or an error if the groups are too small.
-function describeGroups(count, size, advance) {
+function describeGroups(count, size, advance, w) {
   if (count < 2) return null
   const { groups, sizes, smallest, largest } = planGroups(count, size)
   const pools = advance === 'all'
   if (groups === 1 && count > MAX_SINGLE_GROUP) {
     return {
-      error: `One group works for up to ${MAX_SINGLE_GROUP} players (that's already ${(MAX_SINGLE_GROUP * (MAX_SINGLE_GROUP - 1)) / 2} matches). Choose a group size instead.`,
+      error: `One group works for up to ${MAX_SINGLE_GROUP} ${w.many} (that's already ${(MAX_SINGLE_GROUP * (MAX_SINGLE_GROUP - 1)) / 2} matches). Choose a group size instead.`,
     }
   }
   if (!pools && smallest <= advance) {
     return {
-      error: `Each group needs more than ${advance} player${advance > 1 ? 's' : ''}. Choose bigger groups or fewer advancing.`,
+      error: `Each group needs more than ${advance} ${advance > 1 ? w.many : w.one}. Choose bigger groups or fewer advancing.`,
     }
   }
   const qualifiers = pools ? count : groups * advance
@@ -234,6 +337,6 @@ function describeGroups(count, size, advance) {
     ? `Then all ${count} play the Main Draw, seeded by pool results.`
     : qualifiers < 2
       ? 'Best record wins; no knockout.'
-      : `Top ${advance} advance to a ${qualifiers}-player Main Draw.`
-  return { summary: `${groupText} · each player plays ${matchesEach} matches. ${after}`, sizes }
+      : `Top ${advance} advance to a ${qualifiers}-${w.one} Main Draw.`
+  return { summary: `${groupText} · each ${w.one} plays ${matchesEach} matches. ${after}`, sizes }
 }

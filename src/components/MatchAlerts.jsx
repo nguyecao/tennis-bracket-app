@@ -131,7 +131,7 @@ export function useMatchAlerts(t, brackets, followed, enabled, hostScoring = nul
 
 // The alerts: top of the screen on phones, bottom left on bigger screens.
 // onOpen(alert): show that match. onMore(): show the Players tab.
-export function AlertStack({ list, onDismiss, onDismissAll, onOpen, onMore }) {
+export function AlertStack({ list, words, onDismiss, onDismissAll, onOpen, onMore }) {
   // The stack stays in the page even when empty, so screen readers announce new alerts
   const extra = list.length > MAX_SHOWN ? list.length - (MAX_SHOWN - 1) : 0
   const shown = extra ? list.slice(0, MAX_SHOWN - 1) : list
@@ -151,7 +151,7 @@ export function AlertStack({ list, onDismiss, onDismissAll, onOpen, onMore }) {
               <span className="alert-title">
                 +{extra} more result{extra > 1 ? 's' : ''}
               </span>
-              <span className="alert-sub">See your ★ players on the Players tab</span>
+              <span className="alert-sub">See your ★ {words?.many || 'players'} on the {words?.Many || 'Players'} tab</span>
             </span>
           </button>
           <button className="alert-close" aria-label="Dismiss all" onClick={onDismissAll}>
