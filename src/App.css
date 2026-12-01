@@ -59,11 +59,11 @@
   --follow: #ff3d8b; /* highlighted players: hot pink: clear against both the blue and the yellow */
 }
 [data-theme='roland-garros'] {
-  --logo-ii: #85fdc2; /* the green highlight, lightened to show on the clay header */
-  --surround: #a84b23;
-  --court: #c8602f;
-  --court-dark: #7a3315;
-  --ball: #00603f;
+  --logo-ii: #85fdc2; /* the green highlight, lightened to show on the brick header */
+  --surround: #8c3a1a; /* deep brick: the clay match boxes stand out against it */
+  --court: #b85a30; /* clay, a little deeper so it's easier on the eyes */
+  --court-dark: #6e2a10;
+  --ball: #0b3d2a; /* deep green: clearly darker than the clay, so winners don't buzz against it */
   --on-ball: #ffffff;
   --accent: #00603f;
   --danger: #b3261e;
