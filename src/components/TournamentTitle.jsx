@@ -4,7 +4,7 @@ import TournamentInfo from './TournamentInfo'
 
 export const DEFAULT_NAME = 'Tennis Tournament'
 const MAX_LENGTH = 80
-const BASE_TITLE = document.title // e.g. "TENNIS.live" from index.html
+const BASE_TITLE = document.title // e.g. "TENNiiS.net" from index.html
 
 // Tournament name + date above the bracket. With no name given it shows defaultName
 // (the theme's name, e.g. "Wimbledon"), or DEFAULT_NAME on the Classic theme.
@@ -26,7 +26,7 @@ export default function TournamentTitle({ name, date, created, onRename, onRedat
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
 
-  // Browser tab: "Spring Club Championship · TENNIS.live"
+  // Browser tab: "Spring Club Championship · TENNiiS.net"
   useEffect(() => {
     document.title = `${shown} · ${BASE_TITLE}`
     return () => {

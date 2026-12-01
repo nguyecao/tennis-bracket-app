@@ -14,6 +14,7 @@
   --follow: #ff3d8b; /* highlighted players: hot pink: nothing else on this theme is pink */
 }
 [data-theme='wimbledon'] {
+  --logo-ii: #d4b8f2; /* the purple highlight, lightened to show on the dark green header */
   /* Official: green Pantone 349 C (#046A38), purple Pantone 268 C (#582C83).
      The page background and hover shade are darker tints of that green. */
   --surround: #03552d;
@@ -55,6 +56,7 @@
   --follow: #ff3d8b; /* highlighted players: hot pink: clear against both the blue and the yellow */
 }
 [data-theme='roland-garros'] {
+  --logo-ii: #a6f0cc; /* the green highlight, lightened to show on the clay header */
   --surround: #a84b23;
   --court: #c8602f;
   --court-dark: #7a3315;
@@ -96,6 +98,7 @@ header {
 }
 
 h1 { margin: 0 auto 0 0; color: var(--line); font-size: 1.8rem; }
+.logo-ii { color: var(--logo-ii, var(--ball)); transition: color 0.2s; }
 
 .controls { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
 /* On wider screens the action buttons and theme button flow together in .controls */

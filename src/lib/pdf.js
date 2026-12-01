@@ -69,7 +69,7 @@ export async function downloadPdf(t, { name, accent }) {
     if (i === 0) drawInfo(doc, info)
 
     doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GREY)
-    doc.text(`Results as of ${saved} · TENNIS.live`, M, PAGE.h - 24)
+    doc.text(`Results as of ${saved} · TENNiiS.net`, M, PAGE.h - 24)
     doc.text(`Page ${i + 1} of ${pages.length}`, PAGE.w - M, PAGE.h - 24, { align: 'right' })
   })
 

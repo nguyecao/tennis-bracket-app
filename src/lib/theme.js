@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react'
 // defaultName: what an unnamed tournament is called on this theme.
 export const THEMES = [
   { id: 'classic', name: 'Classic', emoji: '🎾', defaultName: 'Tennis Tournament' },
-  { id: 'wimbledon', name: 'Wimbledon', emoji: '🍓', defaultName: 'Wimbledon' }, // strawberries & cream
-  { id: 'australian-open', name: 'Australian Open', emoji: '🦘', defaultName: 'Australian Open' },
-  { id: 'us-open', name: 'US Open', emoji: '🗽', defaultName: 'US Open' }, // New York
-  { id: 'roland-garros', name: 'Roland Garros', emoji: '🥐', defaultName: 'Roland Garros' }, // Paris
+  { id: 'wimbledon', name: 'Strawberry', emoji: '🍓', defaultName: 'Tennis Tournament' }, // strawberries & cream
+  { id: 'australian-open', name: 'Kangaroo', emoji: '🦘', defaultName: 'Tennis Tournament' },
+  { id: 'us-open', name: 'Liberty', emoji: '🗽', defaultName: 'Tennis Tournament' }, // New York
+  { id: 'roland-garros', name: 'Croissant', emoji: '🥐', defaultName: 'Tennis Tournament' }, // Paris
 ]
 
 const KEY = 'tennis-bracket-theme'
