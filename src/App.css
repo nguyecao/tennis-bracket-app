@@ -761,7 +761,8 @@ button.resume {
    The ring covers the match box's own border and the divider line too, so the
    player's whole box is outlined right to its outer edge. */
 .match { overflow: visible; }
-.match > .player:first-child { border-radius: 6px 6px 0 0; }
+/* The top player (not :first-child: the time label above the match comes first) */
+.match > .player:not(.player ~ .player) { border-radius: 6px 6px 0 0; }
 .match > .player:last-child { border-radius: 0 0 6px 6px; }
 .player.followed {
   position: relative;
