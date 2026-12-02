@@ -69,7 +69,7 @@
   --danger: #b3261e;
   --line: #ffffff;
   --ink: #2a1a12;
-  --follow: #2ad4ff; /* highlighted players: bright cyan: stands apart from the green and the clay */
+  --follow: #ffe600; /* highlighted players: lemon: bright against both the dark green and the clay */
 }
 
 :root {

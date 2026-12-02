@@ -7,7 +7,7 @@ export const THEMES = [
   { id: 'wimbledon', name: 'Strawberry', emoji: '🍓', defaultName: 'Tennis Tournament' }, // strawberries & cream
   { id: 'australian-open', name: 'Kangaroo', emoji: '🦘', defaultName: 'Tennis Tournament' },
   { id: 'us-open', name: 'Liberty', emoji: '🗽', defaultName: 'Tennis Tournament' }, // New York
-  { id: 'roland-garros', name: 'Croissant', emoji: '🥐', defaultName: 'Tennis Tournament' }, // Paris
+  { id: 'roland-garros', name: 'Vino', emoji: '🍷', defaultName: 'Tennis Tournament' }, // red wine: stands out on the brick background
 ]
 
 const KEY = 'tennis-bracket-theme'

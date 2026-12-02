@@ -15,11 +15,11 @@ const NAMES = {
   '🍓': 'Strawberry',
   '🦘': 'Kangaroo',
   '🗽': 'Statue of Liberty',
-  '🥐': 'Croissant',
+  '🍷': 'Red wine',
 }
 export const cheerName = (emoji) => NAMES[emoji] || 'Cheer'
 
-// The tray: the four cheers plus the theme's own emoji (🎾 🍓 🦘 🗽 🥐)
+// The tray: the four cheers plus the theme's own emoji (🎾 🍓 🦘 🗽 🍷)
 export const trayFor = (themeId) => [...CHEERS, findTheme(themeId).emoji]
 
 const ALLOWED = new Set([...CHEERS, ...THEMES.map((t) => t.emoji)])
