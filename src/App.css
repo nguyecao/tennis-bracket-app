@@ -59,7 +59,7 @@
   --follow: #ff3d8b; /* highlighted players: hot pink: clear against both the blue and the yellow */
 }
 [data-theme='roland-garros'] {
-  --logo-ii: #ffa877; /* the clay highlight, lightened to show on the brick header */
+  --logo-ii: rgb(0, 255, 128); /* the clay highlight, lightened to show on the brick header */
   --surround: #8c3a1a; /* deep brick */
   --court: #1a4d36; /* dark green match boxes */
   --court-dark: #0f3122;
