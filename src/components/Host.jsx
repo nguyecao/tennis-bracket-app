@@ -1,16 +1,16 @@
 import { useState } from 'react'
-import { makeSlots, shuffle, withPick, withTieOrder, withScore } from '../lib/bracket'
-import { makeGroups } from '../lib/groups'
+import { withPick, withTieOrder, withScore } from '../lib/bracket'
 import { useSavedState } from '../lib/storage'
 import { useTheme } from '../lib/theme'
-import { today } from '../lib/dates'
 import { newChampions } from '../lib/champions'
-import { withSchedule, cleanCourts } from '../lib/courts'
+import { withSchedule } from '../lib/courts'
+import { useHistory, useUndoKeys } from '../lib/history'
 import Header from './Header'
 import Modal from './Modal'
 import LiveControls from './LiveControls'
 import Setup from './Setup'
 import Tournament from './Tournament'
+import UndoRedo, { undoPlacement } from './UndoRedo'
 
 // The person running the tournament: enters names, picks winners, can go live.
 // startAtHome: show the home (setup) page even if a bracket is saved, e.g. after leaving a room.
@@ -21,51 +21,32 @@ export default function Host({ startAtHome = false }) {
   const [home, setHome] = useState(startAtHome)
   const showBracket = tournament && !home
 
+  // Undo / redo for changes to the tournament. Every change below goes through change(next, label).
+  const history = useHistory(tournament, (t) => update({ tournament: t }))
+  const { change } = history
+  useUndoKeys(history.undo, history.redo, !!showBracket)
+
   // Going live remembers the code, so Go live suggests it next time. forget: the code was
   // taken by someone else, so don't suggest it again.
   const changeRoom = (room, { forget = false } = {}) =>
     update(room ? { room, lastRoom: room } : { room: null, ...(forget && { lastRoom: null }) })
 
-  function generate(names) {
+  // Start the tournament from the setup page's preview (arranged and scheduled as the host left it)
+  function start(t) {
     setHome(false)
-    const players = state.mode === 'shuffle' ? shuffle(names) : names
-    const common = {
-      name: state.name.trim(),
-      date: state.date || today(), // not changed in setup = today
-      info: state.info.trim(),
-      ...(state.entrants === 'teams' && { entrants: 'teams' }), // players unless set
-      scoring: state.scoring, // keep score for this tournament
-      scoreTiebreak: state.scoring && state.format === 'groups' && state.scoreTiebreak,
-      scores: {},
-      times: {}, // match times, by match id
-      courts: cleanCourts(state.courts), // the tournament's courts (may be none)
-      matchCourts: {}, // each match's court, by match id
-      created: Date.now(),
-      seeds: state.mode === 'rank' ? players : null,
-      winners: {},
-    }
     update({
       date: '', // the next tournament defaults to its own day again
-      tournament:
-        state.format === 'groups'
-          ? {
-              ...common,
-              format: 'groups',
-              groups: makeGroups(players, state.groupSize),
-              advance: state.advance,
-              consolation: state.consolation,
-              tieOrder: {},
-            }
-          : { ...common, slots: makeSlots(players), consolation: state.consolation && players.length >= 4 },
+      draft: null, // the next tournament gets a fresh draw
+      tournament: { ...t, created: Date.now() },
     })
   }
 
   // Click a player to make them the winner; click again to undo.
   // A result that decides a champion is checked with the host first: everyone watching
   // gets a celebration, so a mis-tap shouldn't crown the wrong player.
-  function apply(next, { scored = false } = {}) {
+  function apply(next, label, { scored = false } = {}) {
     const crowned = newChampions(tournament, next)
-    if (!crowned.length) return update({ tournament: next })
+    if (!crowned.length) return change(next, label)
     const [c] = crowned
     setConfirm({
       title: `Crown ${c.name}?`,
@@ -79,21 +60,24 @@ export default function Host({ startAtHome = false }) {
       ),
       label: 'Crown champion',
       safe: true,
-      action: () => update({ tournament: next }),
+      action: () => change(next, label),
     })
   }
 
-  const pick = (id, name) => apply(withPick(tournament, id, name))
+  // The label finishes "Undo …" / "Redo …" in the buttons' tooltips
+  const pick = (id, name) =>
+    apply(withPick(tournament, id, name), tournament.winners[id] === name ? `removing ${name}'s win` : `${name}'s win`)
 
-  const rename = (name) => update({ tournament: { ...tournament, name } })
-  const redate = (date) => update({ tournament: { ...tournament, date } })
-  const editInfo = (info) => update({ tournament: { ...tournament, info } })
-  const setTime = (matchId, value) => update({ tournament: withSchedule(tournament, matchId, value) })
-  const saveScore = (id, sets) => apply(withScore(tournament, id, sets), { scored: true })
+  const rename = (name) => change({ ...tournament, name }, 'name change')
+  const redate = (date) => change({ ...tournament, date }, 'date change')
+  const editInfo = (info) => change({ ...tournament, info }, 'info edit')
+  const setTime = (matchId, value) =>
+    change(withSchedule(tournament, matchId, value), tournament.courts?.length ? 'time & court' : 'match time')
+  const saveScore = (id, sets) => apply(withScore(tournament, id, sets), sets?.length ? 'score' : 'removing the score', { scored: true })
 
   // Host's order for group players still tied after head-to-head
   // Ordering tied players can decide (or change) a round robin's champion, so it's checked too
-  const reorder = (group, order) => apply(withTieOrder(tournament, group, order))
+  const reorder = (group, order) => apply(withTieOrder(tournament, group, order), 'tie order')
 
   // Ask before throwing away entered results.
   const hasResults = tournament && Object.keys(tournament.winners).length > 0
@@ -102,11 +86,11 @@ export default function Host({ startAtHome = false }) {
   const guard = (title, message, label, action) =>
     hasResults ? setConfirm({ title, message, label, action }) : action()
 
-  const clearResults = () => update({ tournament: { ...tournament, winners: {}, tieOrder: {}, scores: {} } })
+  const clearResults = () => change({ ...tournament, winners: {}, tieOrder: {}, scores: {} }, 'Clear results')
   const newTournament = () => update({ tournament: null })
 
   return (
-    <div className="app">
+    <div className={`app${showBracket && undoPlacement === 'float' ? ' has-undo-float' : ''}`}>
       <Header theme={theme} onThemeChange={setTheme}>
         {!home && (
           <LiveControls
@@ -122,6 +106,7 @@ export default function Host({ startAtHome = false }) {
         )}
         {showBracket && (
           <>
+            {undoPlacement === 'top' && <UndoRedo history={history} />}
             <button
               onClick={() =>
                 guard('Clear results?', 'Every winner you picked will be removed.', 'Clear results', clearResults)
@@ -169,17 +154,19 @@ export default function Host({ startAtHome = false }) {
           state={state}
           update={update}
           defaultName={theme.defaultName}
-          onGenerate={(names) =>
+          onGenerate={(t) =>
             guard(
               'Replace your bracket?',
               'You have a bracket with results saved. Generating a new one will replace it.',
               'Replace',
-              () => generate(names)
+              () => start(t)
             )
           }
           onResume={tournament ? () => setHome(false) : null}
         />
       )}
+
+      {showBracket && undoPlacement === 'float' && <UndoRedo history={history} floating />}
 
       {confirm && (
         <Modal

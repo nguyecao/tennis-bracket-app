@@ -10,7 +10,8 @@ import Match from './Match'
 // waiting: the draw can't start yet (group stage still running), so no round is "in progress".
 // followed: players highlighted with ★ (shown wherever they appear).
 // timeFor (optional): (match, where) -> the time shown above a match (see Match)
-export default function Bracket({ title, rounds, labels, onPick, seedOf, followed, onScore, timeFor, waiting = false }) {
+// arrange: the setup preview, where first-round players and matches can be moved
+export default function Bracket({ title, rounds, labels, onPick, seedOf, followed, onScore, timeFor, waiting = false, arrange = false }) {
   const champion = rounds.at(-1)[0].winner
   // The round in progress: the earliest round that still has an unplayed match.
   // (-1 when the bracket is finished.)
@@ -50,7 +51,7 @@ export default function Bracket({ title, rounds, labels, onPick, seedOf, followe
         {title}
         {champion && champion !== BYE && <span className="champ">🏆 {champion}</span>}
       </h2>
-      <div className="bracket" ref={scroller}>
+      <div className={`bracket${arrange ? ' arranging' : ''}`} ref={scroller}>
         {rounds.map((matches, r) => (
           <div className={`round${r === current ? ' current' : ''}`} key={r}>
             <h3>{roundName(matches.length)}</h3>
@@ -78,6 +79,11 @@ export default function Bracket({ title, rounds, labels, onPick, seedOf, followe
                       onScore={onScore}
                       time={timeFor?.(m, `${title === 'Consolation' ? 'Consolation ' : ''}${roundName(matches.length)}`)}
                       labels={r === 0 && labels ? [labels[2 * i], labels[2 * i + 1]] : null}
+                      arrange={
+                        arrange && r === 0
+                          ? { slots: [{ kind: 'slot', index: 2 * i }, { kind: 'slot', index: 2 * i + 1 }], match: { kind: 'match', index: i } }
+                          : null
+                      }
                     />
                   </div>
                 )

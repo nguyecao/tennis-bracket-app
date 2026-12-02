@@ -19,6 +19,8 @@ import { entrantWords } from '../lib/entrants'
 // onScore (host): save a match score; only used when the tournament keeps score.
 // onScoringChange (host): told which match's score box is open (or null), so viewers can hold
 // that match's alerts until the score is in. hostScoring (viewer): that match id, from the host.
+// preview: the setup page's preview of the draw: just the draw (tabs only for group stages), no
+// title, PDF, Players tab or live extras; first-round players and matches can be moved.
 export default function Tournament({
   t,
   onPick,
@@ -32,6 +34,7 @@ export default function Tournament({
   shareRoom,
   onScoringChange,
   hostScoring = null,
+  preview = false,
 }) {
   const brackets = getBrackets(t)
   const { groups, main, consolation, labels, drawSeeds } = brackets
@@ -104,7 +107,7 @@ export default function Tournament({
   // the host doesn't get them). Tapping one shows that match.
   const viewer = !onPick
   const [alertsOn, setAlertsOn] = useAlertsSetting()
-  const alerts = useMatchAlerts(t, brackets, followed, viewer && alertsOn, hostScoring)
+  const alerts = useMatchAlerts(t, brackets, followed, viewer && alertsOn && !preview, hostScoring)
   function openMatch(a) {
     alerts.dismissMatch(a.matchId) // both alerts, if both players are ★
     const target = a.tab === 'groups' && groups ? 'groups' : 'main'
@@ -167,8 +170,10 @@ export default function Tournament({
   return (
     <>
       {/* Left: name, date and tabs. Right: QR code (when live). Stacks on phones. */}
+      {(!preview || groups) && (
       <div className="title-row">
         <div className="title-main">
+          {!preview && (
           <TournamentTitle
             name={t.name}
             date={t.date}
@@ -179,6 +184,7 @@ export default function Tournament({
             onInfo={onInfo}
             defaultName={defaultName}
           />
+          )}
           {/* Tabs on the left, Download PDF on the right */}
           <div className="tab-row">
             <div className="tabs" role="tablist" ref={tabsRef}>
@@ -205,10 +211,13 @@ export default function Tournament({
                   {groups && groupsDone && mainPlayed === 0 && <span className="tab-meta tab-ready">Ready</span>}
                 </button>
               )}
+              {!preview && (
               <button role="tab" aria-selected={tab === 'players'} onClick={() => switchTab('players')}>
                 {words.Many} <span className="tab-meta">{followed.size ? `★ ${followed.size}` : playerCount}</span>
               </button>
+              )}
             </div>
+            {!preview && (
             <button
               className="pdf-button"
               onClick={savePdf}
@@ -221,10 +230,12 @@ export default function Tournament({
                 {pdf === 'saving' ? 'Preparing…' : pdf === 'failed' ? 'Try again' : 'Download PDF'}
               </span>
             </button>
+            )}
           </div>
         </div>
-        {shareRoom && <QrCard room={shareRoom} />}
+        {shareRoom && !preview && <QrCard room={shareRoom} />}
       </div>
+      )}
 
       {/* Content fades and slides in from the side of the tab you picked */}
       <div key={tab} className={`tab-panel from-${direction}`}>
@@ -268,6 +279,7 @@ export default function Tournament({
               onScore={openScore}
               timeFor={timeFor}
               waiting={groups ? !groupsDone : false}
+              arrange={preview && !groups}
             />
             {consolation && (
               <Bracket

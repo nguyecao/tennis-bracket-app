@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import Match from './Match'
+import { useArrange } from './Arrange'
 import { isPoolPlay, groupWord, roundRobinChampion } from '../lib/groups'
 
 // All groups: standings table + round-robin matches for each.
@@ -104,6 +105,22 @@ function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followe
   const showEquals = (i) => tied(i) && !tiesSet
   // Only make room for the ▲▼ column when there is a tie to order
   const showArrows = onReorder && done && table.some((r) => r.tieKey)
+  // Setup preview: players can be moved to another spot in this group or another group
+  const arr = useArrange()
+  const moveProps = (name) => {
+    if (!arr) return null
+    const p = arr.props({ kind: 'gp', group: group.index, name }, `Move ${name}`)
+    return {
+      ...p,
+      role: 'button',
+      tabIndex: 0,
+      onKeyDown: (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        p.onClick()
+      },
+    }
+  }
 
   return (
     <div className={`group${done ? ' done' : ''}`}>
@@ -124,7 +141,7 @@ function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followe
         <thead>
           <tr>
             <th className="num-col">#</th>
-            <th className="player-col">Player</th>
+            <th className="player-col">{w.One}</th>
             <th className="num-col">W</th>
             <th className="num-col">L</th>
             {scoreTiebreak && (
@@ -137,11 +154,14 @@ function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followe
           </tr>
         </thead>
         <tbody>
-          {table.map((r, i) => (
+          {table.map((r, i) => {
+            const move = moveProps(r.name)
+            return (
             <tr
               key={r.name}
               ref={rowRef(r.name)}
-              className={`${i < advance ? 'advancing' : ''}${followed?.has(r.name) ? ' followed' : ''}`}
+              {...move}
+              className={`${i < advance ? 'advancing' : ''}${followed?.has(r.name) ? ' followed' : ''}${move ? ` ${move.className}` : ''}`}
             >
               <td title={showEquals(i) ? 'Tied' : undefined}>{showEquals(i) ? '=' : i + 1}</td>
               <td className="player-col" title={r.name}>
@@ -188,7 +208,8 @@ function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followe
                 </td>
               )}
             </tr>
-          ))}
+            )
+          })}
         </tbody>
       </table>
 

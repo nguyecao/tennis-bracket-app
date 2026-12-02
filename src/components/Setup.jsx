@@ -2,12 +2,13 @@ import { useEffect, useRef } from 'react'
 import { parseNames, nameError } from '../lib/names'
 import { planGroups, GROUP_SIZES, RECOMMENDED_GROUP_SIZE, MAX_SINGLE_GROUP } from '../lib/groups'
 import JoinRoom from './JoinRoom'
+import Preview from './Preview'
 import { today, isDay } from '../lib/dates'
 import { MAX_INFO } from '../lib/info'
 import { MAX_COURTS, MAX_COURT_NAME, nextCourtName } from '../lib/courts'
 import { entrantWords } from '../lib/entrants'
 
-// Name entry + options. Calls onGenerate(names) when the form is valid.
+// Name entry + options, then a preview of the draw (see Preview.jsx). Calls onGenerate(tournament).
 // onResume (optional): shown when a saved bracket exists but we're on the home page.
 export default function Setup({ state, update, onGenerate, onResume, defaultName }) {
   const { name, date, text, mode, consolation, scoring, scoreTiebreak, format, groupSize, advance } = state
@@ -15,6 +16,7 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
   const w = entrantWords(state.entrants)
   const groupInfo = format === 'groups' ? describeGroups(names.length, groupSize, advance, w) : null
   const error = nameError(names) || groupInfo?.error || ''
+  const ready = !error
 
   // Numbers shown beside each name (blank lines get none), kept scrolled with the box
   const PLACEHOLDER = state.entrants === 'teams' ? 'Smith / Jones\nLee / Park\nRiver City TC\nNorth High' : 'Roger\nRafa\nNovak\nSerena'
@@ -219,11 +221,28 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
           <Courts courts={state.courts || []} onChange={(courts) => update({ courts })} />
 
           {error && text.trim() && <p className="error">{error}</p>}
-          <button className="primary big" disabled={!!error} onClick={() => onGenerate(names)}>
-            Generate bracket
-          </button>
+          {ready ? (
+            // The draw is just below: arrange it there, then generate
+            <button
+              className="primary big"
+              onClick={() =>
+                document.getElementById('preview')?.scrollIntoView({
+                  behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                  block: 'start',
+                })
+              }
+            >
+              Preview the draw ↓
+            </button>
+          ) : (
+            <button className="primary big" disabled>
+              Generate bracket
+            </button>
+          )}
         </div>
       </div>
+
+      {ready && <Preview state={state} update={update} names={names} onGenerate={onGenerate} />}
 
       <JoinRoom />
     </section>

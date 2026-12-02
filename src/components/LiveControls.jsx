@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useHost, makeCode, roomLink, cleanCode, claimCode } from '../lib/live'
 import Modal from './Modal'
 import { useWakeLock } from '../lib/wakeLock'
+import { useLeaveWarning } from '../lib/leaveWarning'
 import { trayFor } from '../lib/cheers'
 import { CheerButton, CheerLayer } from './Cheers'
 
@@ -13,7 +14,10 @@ export default function LiveControls({ room, lastRoom = null, tournament, theme,
 
   // While this tab is hosting a room, keep the screen awake so viewers don't lose
   // the connection when the phone would normally auto-lock.
-  useWakeLock(!!room && status !== 'elsewhere' && status !== 'off')
+  const hosting = !!room && status !== 'elsewhere' && status !== 'off' && status !== 'taken'
+  useWakeLock(hosting)
+  // Closing this tab ends the room for everyone watching, so the browser asks first
+  useLeaveWarning(hosting)
   const [copied, setCopied] = useState(false)
   const [manualCopy, setManualCopy] = useState(false) // clipboard blocked: show the link instead
 

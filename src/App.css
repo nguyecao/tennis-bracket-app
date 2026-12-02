@@ -1881,3 +1881,206 @@ button.match-time:hover, button.match-time:focus-visible { background: color-mix
 .code-shuffle:disabled { opacity: 0.5; cursor: default; }
 .code-msg { min-height: 1.4em; margin: 0.5rem 0 0; font-size: 0.9rem; color: #5b6b62; }
 .code-msg.error { color: var(--danger); }
+
+/* ---------- Undo / redo (host) ---------- */
+.undo-button { display: inline-flex; align-items: center; gap: 0.4rem; }
+.undo-button:disabled { opacity: 0.45; cursor: default; }
+.undo-icon {
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Floating: a pill in the bottom-left corner (the cheer button has the bottom-right) */
+.undo-float {
+  position: fixed;
+  left: max(1rem, env(safe-area-inset-left));
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  z-index: 80;
+  display: flex;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: var(--court-dark);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  animation: undo-in 0.2s ease-out both;
+}
+.undo-float .undo-button {
+  border: 0;
+  border-radius: 0;
+  padding: 0.65rem 1rem;
+  font-weight: 600;
+  color: var(--line);
+}
+.undo-float .undo-button + .undo-button { border-left: 1px solid rgba(255, 255, 255, 0.25); }
+.undo-float .undo-button:not(:disabled):hover,
+.undo-float .undo-button:focus-visible { background: rgba(255, 255, 255, 0.12); }
+.app.has-undo-float { padding-bottom: 6rem; } /* the last match can always scroll clear of the pill */
+@keyframes undo-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 600px) {
+  .undo-float .undo-label { display: none; } /* icons only on phones */
+  .undo-float .undo-button { padding: 0.75rem 0.95rem; }
+  .undo-float .undo-icon { width: 1.25em; height: 1.25em; }
+}
+@media (prefers-reduced-motion: reduce) { .undo-float { animation: none; } }
+
+/* ---------- Setup: preview of the draw ---------- */
+/* Inside the setup card, below the form: a divider rather than a card of its own */
+.setup .preview {
+  margin: 1.75rem 0 0;
+  padding: 1.5rem 0 0;
+  border: 0;
+  border-top: 1px solid #e2e8e4;
+  border-radius: 0;
+  background: none;
+}
+.preview-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+.preview-head h2 { margin: 0; }
+.preview-help { flex-basis: 100%; margin: 0; font-size: 0.92rem; }
+.preview-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
+.preview-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.85rem;
+  border-color: #cfd8d3;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.preview-tool:not(:disabled):hover, .preview-tool:focus-visible { border-color: var(--court); }
+.preview-tool:disabled { opacity: 0.4; cursor: default; }
+.preview-icon {
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* What's picked up (or why a swap can't happen) */
+.preview-status { margin: 0; font-size: 0.9rem; }
+.preview-status.on {
+  margin-bottom: 1rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, #fff);
+}
+.preview-stale { font-weight: 500; }
+.preview-stale span { flex: 1 1 20rem; }
+.preview-draw.is-stale { opacity: 0.45; }
+.preview-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem 1.25rem;
+  margin-top: 0.5rem;
+}
+.preview-foot button.big { width: auto; padding-inline: 2rem; }
+/* The draw's own sections sit flat inside the preview */
+.preview-draw .card { margin: 0 0 1.25rem; padding: 0; border: 0; border-radius: 0; background: none; }
+.preview-draw .card h2 { font-size: 1.1rem; }
+.preview-draw .title-row { margin-bottom: 1rem; }
+@media (max-width: 600px) {
+  .preview-tool-label { display: none; } /* icons only; each has a tooltip and label */
+  .preview-tool { padding: 0; width: 2.5rem; height: 2.5rem; justify-content: center; }
+  .preview-tool .preview-icon { width: 1.2em; height: 1.2em; }
+  .preview-foot button.big { width: 100%; }
+}
+
+/* ---------- Moving players and matches (setup preview) ---------- */
+[data-arr], [data-arr-match] { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.player.arrangeable, tr.arrangeable, .arrange-grip { cursor: grab; }
+@media (hover: hover) {
+  .player.arrangeable:hover { background: var(--court-dark); }
+  tr.arrangeable:hover td { background: #f1f4f2; }
+}
+tr.arrangeable:focus-visible td { background: #f1f4f2; }
+tr.arrangeable:focus-visible { outline: 2px solid var(--court); outline-offset: -2px; }
+/* Picked up (tap) */
+.player.arrange-picked, tr.arrange-picked, .match.arrange-picked {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+  position: relative;
+  z-index: 3;
+}
+.match.arrange-picked { outline-offset: 2px; border-radius: 8px; }
+/* Where it can go */
+.player.arrange-candidate, tr.arrange-candidate { outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -3px; }
+.match.arrange-candidate { outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; border-radius: 8px; }
+/* Under the pointer while dragging */
+.arrange-target { outline: 3px dashed var(--accent) !important; outline-offset: -3px; }
+.match.arrange-target { outline-offset: 2px; }
+.player.arrange-target { background: var(--court-dark); }
+tr.arrange-target td { background: color-mix(in srgb, var(--accent) 10%, #fff); }
+.arrange-blocked { outline: 3px dashed var(--danger) !important; outline-offset: -3px; cursor: not-allowed; }
+.match.arrange-blocked { outline-offset: 2px; }
+/* Being dragged: faded where it was */
+.arrange-source { opacity: 0.35; }
+/* The handle for moving a whole match, just left of it */
+.bracket.arranging .round:first-child .slot { padding-left: 1.6rem; }
+.arrange-grip {
+  position: absolute;
+  left: -1.6rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 2.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: #9aa8a0;
+  background: none;
+}
+@media (hover: hover) { .arrange-grip:hover { color: var(--court-dark); background: #eef2ef; } }
+.arrange-grip:focus-visible { color: var(--court-dark); background: #eef2ef; }
+.match.arrange-picked > .arrange-grip { color: #fff; background: var(--accent); }
+.grip-icon { width: 0.6rem; height: 1rem; fill: currentColor; }
+/* The copy that follows the mouse, and its label */
+.arrange-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 300;
+  margin: 0;
+  pointer-events: none;
+  border-radius: 8px;
+  overflow: hidden;
+  opacity: 0.95;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+.arrange-ghost.player { border-radius: 8px; }
+.arrange-ghost-row {
+  padding: 0.55rem 0.8rem;
+  border: 2px solid var(--court);
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.arrange-tag {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 301;
+  pointer-events: none;
+  padding: 0.3rem 0.55rem;
+  border-radius: 6px;
+  background: #1b2a22;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.arrange-tag.blocked { background: var(--danger); }
+body.arrange-dragging, body.arrange-dragging * { cursor: grabbing !important; }

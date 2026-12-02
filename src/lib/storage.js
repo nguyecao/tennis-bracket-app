@@ -20,6 +20,7 @@ const START = {
   groupSize: 4, // a number, or 'all' for one group
   advance: 2,
   tournament: null,
+  draft: null, // the setup preview's draw: { key, seed, t, original } (see Preview.jsx)
   room: null,
   lastRoom: null, // the code last used to go live, suggested again next time
   cheers: true, // viewers can send cheers while live
@@ -46,6 +47,9 @@ function load() {
     saved.scoring = saved.scoring === true
     saved.scoreTiebreak = saved.scoreTiebreak === true
     if (typeof saved.room !== 'string') saved.room = null
+    const d = saved.draft
+    if (!d || typeof d.key !== 'string' || typeof d.seed !== 'number' || !isTournament(d.t) || !isTournament(d.original))
+      saved.draft = null
     if (typeof saved.lastRoom !== 'string' || !/^[A-Z0-9]{6}$/.test(saved.lastRoom)) saved.lastRoom = null
     saved.cheers = saved.cheers !== false
     return saved
@@ -78,6 +82,7 @@ export function useSavedState() {
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
-  const update = (patch) => setState((s) => ({ ...s, ...patch }))
+  // patch: the changes, or a function of the current state that returns them
+  const update = (patch) => setState((s) => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) }))
   return [state, update]
 }

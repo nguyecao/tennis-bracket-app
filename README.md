@@ -4,8 +4,10 @@ Enter 2–128 names and generate a single-elimination bracket. No database — e
 
 - **Shuffle** randomizes the draw. **Rank** seeds players in the order you typed them (top seeds get any byes).
 - **Group stage** (optional): players are split into round-robin groups (4 per group recommended); the top 1–3 from each group advance into the knockout Main Draw. Choose "One group" + "Top 1" for a plain round robin. Choose "Everyone" under Advancing for **pool play for seeding**: nobody is eliminated, and pool results decide each player's Main Draw seed. Hosts and viewers switch between **Group Stage** and **Main Draw** tabs.
+- **Preview the draw** (setup page): once the list is valid, the draw appears below the setup exactly as it will be generated. Drag a player onto another to swap them (in a group stage, within or between groups), or move a whole first-round match by its handle ⠿ (its time and court go with it). On phones, tap one and then another. Swaps that would put two byes in one match are blocked. Schedule matches with "+ Time" here too. **Undo / Redo** (Ctrl+Z / Ctrl+Shift+Z), **Reset** back to the original draw, and **Reshuffle** (shuffle mode). Until you move someone, the preview follows your setup as you type; after that, changing the players, seeding, format or group size shows a **Redraw** prompt instead, so your arrangement is never lost by accident. Then **Generate bracket**.
 - **Consolation bracket** (optional) collects every player who loses their first match.
 - Click a player to advance them; click again to undo.
+- **Undo / Redo** (host): undo winners, scores, tie order, times and courts, name/date/info edits and Clear results, one step at a time (up to 50); Ctrl+Z / Ctrl+Shift+Z work too. Viewers see the change instantly. The history lasts for the browser tab and resets with a new tournament.
 - **Tournament name and date** are optional and editable on the bracket (✎). With no name, the theme's name is used.
 - **Tournament info** (optional): free text shown under the name and date (where and when, format, prizes, contact). Line breaks are kept and web addresses become links; long info shows a few lines with "Show more". The host can edit it any time, and viewers see changes live.
 - **Players or teams**: choose what's entered in setup. With teams (doubles pairs, clubs, schools…) the app says "teams" everywhere: setup, the Teams tab, alerts and the PDF.
@@ -55,12 +57,15 @@ npm run dev
 src/
   App.jsx                 picks Host or Viewer from the URL (#room=CODE)
   components/
-    Host.jsx              owner of all state: generate, pick winners, go live
+    Host.jsx              owner of all state: start the tournament, pick winners, undo, go live
     Viewer.jsx            read-only live view of someone else's room
     Header.jsx            title bar + action buttons
     ThemePicker.jsx       Grand Slam theme menu
     LiveControls.jsx      Go live (pick/check a room code) / Copy link / Stop sharing
     Setup.jsx             name list + shuffle/rank + consolation options
+    Preview.jsx           setup page's draw preview: arrange, schedule, undo/redo/reset, generate
+    Arrange.jsx           drag-and-drop / tap-to-swap for the preview
+    UndoRedo.jsx          host's Undo / Redo buttons
     JoinRoom.jsx          "enter a room code" box
     Tournament.jsx        Group Stage / Main Draw tabs, main draw + consolation
     GroupStage.jsx        group standings tables + round-robin matches
@@ -78,6 +83,9 @@ src/
     Cheers.jsx            Cheer button, tray, and floating cheers
   lib/
     bracket.js            pure bracket logic (seeding, byes, rounds, consolation)
+    draw.js               making the preview's draw (seeded shuffle) and applying setup options
+    arrange.js            swapping players / matches in the preview
+    history.js            undo / redo history and keyboard shortcuts
     groups.js             group stage: splitting groups, schedules, standings, qualifiers
     live.js               PeerJS rooms: useHost / useViewer hooks
     names.js              parse + validate the name list
