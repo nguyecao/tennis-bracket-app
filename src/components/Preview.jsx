@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Tournament from './Tournament'
 import { ArrangeProvider, useArrange } from './Arrange'
 import { BYE } from '../lib/bracket'
@@ -36,7 +36,15 @@ export default function Preview({ state, update, names, onGenerate }) {
   const stale = !fresh && draft.key !== key // arranged, then the players or format changed
 
   const setDraw = (t) => update((s) => (s.draft ? { draft: { ...s.draft, t } } : {}))
-  const history = useHistory(current.t, setDraw, 'tennis-bracket-draft-history')
+  const steps = useHistory(current.t, setDraw, 'tennis-bracket-draft-history')
+  // The preview doesn't scroll to what an undo changed, so a short notice says what it did
+  const [notice, setNotice] = useState(null)
+  const tell = (text) => setNotice({ text, n: Date.now() })
+  const history = {
+    ...steps,
+    undo: () => steps.undoLabel && (steps.undo(), tell(`Undid ${steps.undoLabel}`)),
+    redo: () => steps.redoLabel && (steps.redo(), tell(`Redid ${steps.redoLabel}`)),
+  }
   useUndoKeys(history.undo, history.redo)
 
   const t = current.t
@@ -61,8 +69,12 @@ export default function Preview({ state, update, names, onGenerate }) {
     const next = { ...drawTournament(state, names, seed), created: t.created }
     update((s) => ({ draft: { ...s.draft, key, seed, original: next } }))
     history.change(next, 'reshuffle')
+    tell('Reshuffled: a new random draw')
   }
-  const reset = () => history.change(current.original, 'reset')
+  const reset = () => {
+    history.change(current.original, 'reset')
+    tell('Reset to the original draw')
+  }
   const redrawNow = () => {
     const fresh = drawTournament(state, names, current.seed)
     update({ draft: { key, seed: current.seed, t: fresh, original: fresh } })
@@ -86,6 +98,7 @@ export default function Preview({ state, update, names, onGenerate }) {
         describe={describe}
         nouns={{ slot: w.one, match: 'match', gp: w.one }}
         draw={t}
+        notice={notice}
       >
         <div className="preview-head">
           <h2 id="preview-title">Preview</h2>
@@ -149,12 +162,21 @@ export default function Preview({ state, update, names, onGenerate }) {
   )
 }
 
-// What's picked up, or why a swap can't happen (read out by screen readers too)
+// What's picked up, or why a swap can't happen: a notice floating at the bottom of the screen,
+// so the draw never moves when it comes and goes (read out by screen readers too)
 function Status() {
   const { message } = useArrange()
+  const last = useRef('') // keep the words while the notice fades out
+  if (message) last.current = message
+  const text = message || last.current
   return (
-    <p className={`preview-status${message ? ' on' : ''}`} role="status" aria-live="polite">
+    <p
+      className={`preview-status${message ? ' on' : ''}${text.startsWith("Can't") ? ' blocked' : ''}`}
+      role="status"
+      aria-live="polite"
+    >
       {message}
+      <span aria-hidden="true">{message ? '' : text}</span>
     </p>
   )
 }

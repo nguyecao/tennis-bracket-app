@@ -123,7 +123,7 @@ function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followe
   }
 
   return (
-    <div className={`group${done ? ' done' : ''}`}>
+    <div className={`group${done ? ' done' : ''}`} data-group={group.index}>
       <div className="group-head">
         <h3>
           {word} {group.name}

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 
 // Undo / redo for the host's changes to the tournament (winners, scores, tie order, times and
 // courts, name, date, info, Clear results). Each step keeps the tournament as it was before the
-// change, plus a few words for the button's tooltip ("Taylor Fritz's win").
+// change, a few words for the button's tooltip ("Taylor Fritz's win"), and optionally where the
+// change happened (target, e.g. { match: 'm0-1' }), so undoing it can show that spot.
 // Kept for this browser tab only (sessionStorage), so a refresh keeps it; a new tournament
 // starts a fresh history.
 const DEFAULT_KEY = 'tennis-bracket-history'
@@ -20,7 +21,8 @@ function load(created, key) {
 
 // tournament: the current one. setTournament(t): saves it (and sends it to viewers).
 // key: where it's kept (the setup preview keeps its own history).
-// Returns { change(next, label), undo(), redo(), undoLabel, redoLabel }.
+// Returns { change(next, label, target), undo(), redo(), undoLabel, redoLabel }.
+// undo() and redo() return the target of the step they took back or redid (or null).
 export function useHistory(tournament, setTournament, key = DEFAULT_KEY) {
   const created = tournament?.created ?? null
   const [h, setH] = useState(() => load(created, key))
@@ -40,25 +42,27 @@ export function useHistory(tournament, setTournament, key = DEFAULT_KEY) {
   const latest = useRef(tournament)
   latest.current = tournament
 
-  function change(next, label) {
+  function change(next, label, target = null) {
     const before = latest.current
     if (!before || next === before) return setTournament(next)
-    setH({ created, past: [...history.past, { t: before, label }].slice(-MAX), future: [] })
+    setH({ created, past: [...history.past, { t: before, label, target }].slice(-MAX), future: [] })
     setTournament(next)
   }
 
   function undo() {
     const step = history.past.at(-1)
-    if (!step) return
-    setH({ created, past: history.past.slice(0, -1), future: [...history.future, { t: latest.current, label: step.label }] })
+    if (!step) return null
+    setH({ created, past: history.past.slice(0, -1), future: [...history.future, { ...step, t: latest.current }] })
     setTournament(step.t)
+    return step.target ?? null
   }
 
   function redo() {
     const step = history.future.at(-1)
-    if (!step) return
-    setH({ created, past: [...history.past, { t: latest.current, label: step.label }], future: history.future.slice(0, -1) })
+    if (!step) return null
+    setH({ created, past: [...history.past, { ...step, t: latest.current }], future: history.future.slice(0, -1) })
     setTournament(step.t)
+    return step.target ?? null
   }
 
   return {

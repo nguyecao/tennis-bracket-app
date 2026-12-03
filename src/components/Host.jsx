@@ -22,8 +22,13 @@ export default function Host({ startAtHome = false }) {
   const showBracket = tournament && !home
 
   // Undo / redo for changes to the tournament. Every change below goes through change(next, label).
-  const history = useHistory(tournament, (t) => update({ tournament: t }))
-  const { change } = history
+  const base = useHistory(tournament, (t) => update({ tournament: t }))
+  const { change } = base
+  // Undoing (or redoing) a step shows where it happened: Tournament switches tab if needed,
+  // scrolls there if it's off screen, and makes it glow for a moment
+  const [focus, setFocus] = useState(null) // { match } | { group } | { title }, plus n to repeat
+  const show = (target) => target && setFocus({ ...target, n: Date.now() })
+  const history = { ...base, undo: () => show(base.undo()), redo: () => show(base.redo()) }
   useUndoKeys(history.undo, history.redo, !!showBracket)
 
   // Going live remembers the code, so Go live suggests it next time. forget: the code was
@@ -34,19 +39,22 @@ export default function Host({ startAtHome = false }) {
   // Start the tournament from the setup page's preview (arranged and scheduled as the host left it)
   function start(t) {
     setHome(false)
+    setFocus(null) // a jump left over from the last tournament's undo mustn't carry over
     update({
       date: '', // the next tournament defaults to its own day again
       draft: null, // the next tournament gets a fresh draw
       tournament: { ...t, created: Date.now() },
     })
+    // Generate is at the bottom of the setup page; the bracket starts at the top
+    requestAnimationFrame(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }))
   }
 
   // Click a player to make them the winner; click again to undo.
   // A result that decides a champion is checked with the host first: everyone watching
   // gets a celebration, so a mis-tap shouldn't crown the wrong player.
-  function apply(next, label, { scored = false } = {}) {
+  function apply(next, label, target, { scored = false } = {}) {
     const crowned = newChampions(tournament, next)
-    if (!crowned.length) return change(next, label)
+    if (!crowned.length) return change(next, label, target)
     const [c] = crowned
     setConfirm({
       title: `Crown ${c.name}?`,
@@ -60,24 +68,25 @@ export default function Host({ startAtHome = false }) {
       ),
       label: 'Crown champion',
       safe: true,
-      action: () => change(next, label),
+      action: () => change(next, label, target),
     })
   }
 
   // The label finishes "Undo …" / "Redo …" in the buttons' tooltips
   const pick = (id, name) =>
-    apply(withPick(tournament, id, name), tournament.winners[id] === name ? `removing ${name}'s win` : `${name}'s win`)
+    apply(withPick(tournament, id, name), tournament.winners[id] === name ? `removing ${name}'s win` : `${name}'s win`, { match: id })
 
-  const rename = (name) => change({ ...tournament, name }, 'name change')
-  const redate = (date) => change({ ...tournament, date }, 'date change')
-  const editInfo = (info) => change({ ...tournament, info }, 'info edit')
+  const rename = (name) => change({ ...tournament, name }, 'name change', { title: true })
+  const redate = (date) => change({ ...tournament, date }, 'date change', { title: true })
+  const editInfo = (info) => change({ ...tournament, info }, 'info edit', { title: true })
   const setTime = (matchId, value) =>
-    change(withSchedule(tournament, matchId, value), tournament.courts?.length ? 'time & court' : 'match time')
-  const saveScore = (id, sets) => apply(withScore(tournament, id, sets), sets?.length ? 'score' : 'removing the score', { scored: true })
+    change(withSchedule(tournament, matchId, value), tournament.courts?.length ? 'time & court' : 'match time', { match: matchId })
+  const saveScore = (id, sets) =>
+    apply(withScore(tournament, id, sets), sets?.length ? 'score' : 'removing the score', { match: id }, { scored: true })
 
   // Host's order for group players still tied after head-to-head
   // Ordering tied players can decide (or change) a round robin's champion, so it's checked too
-  const reorder = (group, order) => apply(withTieOrder(tournament, group, order), 'tie order')
+  const reorder = (group, order) => apply(withTieOrder(tournament, group, order), 'tie order', { group })
 
   // Ask before throwing away entered results.
   const hasResults = tournament && Object.keys(tournament.winners).length > 0
@@ -148,6 +157,7 @@ export default function Host({ startAtHome = false }) {
           onScoringChange={setScoringId}
           defaultName={theme.defaultName}
           shareRoom={state.room}
+          focus={focus}
         />
       ) : (
         <Setup

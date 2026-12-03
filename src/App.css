@@ -1616,8 +1616,18 @@ body:has(.cheer-fab) .app { padding-bottom: 7rem; } /* so the button never hides
   60% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(-2.4rem) rotate(calc(var(--a) * -1)) scale(1); }
 }
-/* the match you jumped to from an alert glows for a moment */
-.match.glow { animation: match-glow 2.2s ease-out; }
+/* the match you jumped to from an alert (or an undo) glows for a moment; so does a group or the title */
+.match.glow, .group.glow { animation: match-glow 2.2s ease-out; }
+.tournament-title.glow { animation: title-glow 2.2s ease-out; border-radius: 4px; outline: 3px solid transparent; outline-offset: 10px; }
+@keyframes title-glow {
+  /* a tinted margin around the title, then a ring, so the highlight doesn't touch the text */
+  0%, 60% {
+    background: color-mix(in srgb, var(--follow) 14%, transparent);
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--follow) 14%, transparent);
+    outline-color: var(--follow);
+  }
+  100% { background: transparent; box-shadow: 0 0 0 10px transparent; outline-color: transparent; }
+}
 @keyframes match-glow {
   0%, 60% { box-shadow: 0 0 0 3px var(--follow), 0 0 22px 6px color-mix(in srgb, var(--follow) 55%, transparent); }
   100% { box-shadow: 0 0 0 3px transparent, 0 0 22px 6px transparent; }
@@ -1667,8 +1677,8 @@ body:has(.cheer-fab) .app { padding-bottom: 7rem; } /* so the button never hides
 .switch-input:focus-visible { outline: 2px solid var(--court); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .match-alert, .alert-sparks span, .match.glow { animation: none; }
-  .match.glow { box-shadow: 0 0 0 3px var(--follow); }
+  .match-alert, .alert-sparks span, .match.glow, .group.glow, .tournament-title.glow { animation: none; }
+  .match.glow, .group.glow { box-shadow: 0 0 0 3px var(--follow); }
   .alert-bar::after { animation-timing-function: linear; }
 }
 
@@ -1964,15 +1974,33 @@ button.match-time:hover, button.match-time:focus-visible { background: color-mix
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* What's picked up (or why a swap can't happen) */
-.preview-status { margin: 0; font-size: 0.9rem; }
-.preview-status.on {
-  margin-bottom: 1rem;
-  padding: 0.55rem 0.8rem;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--accent) 10%, #fff);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, #fff);
+/* What's picked up (or why a swap can't happen): floats at the bottom of the screen, so the draw
+   never shifts when it appears */
+.preview-status {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  z-index: 90;
+  width: max-content;
+  max-width: min(34rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0.65rem 1rem;
+  border-radius: 12px;
+  background: #1b2a22;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 10px);
+  transition: opacity 0.18s, transform 0.18s, visibility 0.18s;
 }
+.preview-status.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.preview-status.blocked { background: var(--danger); }
+@media (prefers-reduced-motion: reduce) { .preview-status { transition: none; } }
 .preview-stale { font-weight: 500; }
 .preview-stale span { flex: 1 1 20rem; }
 .preview-draw.is-stale { opacity: 0.45; }
@@ -2030,8 +2058,10 @@ tr.arrange-target td { background: color-mix(in srgb, var(--accent) 10%, #fff); 
 .arrange-grip {
   position: absolute;
   left: -1.6rem;
-  top: 50%;
-  transform: translateY(-50%);
+  /* centred without transform, so the app's button press (a slight shrink) keeps it in place */
+  top: 0;
+  bottom: 0;
+  margin: auto 0;
   display: grid;
   place-items: center;
   width: 1.35rem;

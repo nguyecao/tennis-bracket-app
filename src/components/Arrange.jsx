@@ -15,19 +15,28 @@ const EDGE = 64 // px from an edge where dragging scrolls
 // problem(a, b): why a and b can't swap ('' if they can). onSwap(a, b). describe(item): a name.
 // nouns: what each kind is called in messages, e.g. { slot: 'player', match: 'match', gp: 'player' }
 // draw: the arrangement being shown; when it changes (undo, reset, redraw…) anything picked up is put down
-export function ArrangeProvider({ problem, onSwap, describe, nouns, draw, children }) {
+// notice: { text, n } to show briefly (e.g. "Undid swapping Leon and Adam"); a new n shows it again
+export function ArrangeProvider({ problem, onSwap, describe, nouns, draw, notice, children }) {
   const [selected, setSelected] = useState(null) // picked up by tapping
   const [drag, setDrag] = useState(null) // { key, target, blocked } while dragging
-  const [message, setMessage] = useState('')
+  // A short note ("Can't swap: …", "Undid …") shows for a moment, then the usual hint comes back
+  const [note, setNote] = useState('')
+  const noteTimer = useRef(0)
+  const say = (text) => {
+    clearTimeout(noteTimer.current)
+    setNote(text)
+    noteTimer.current = setTimeout(() => setNote(''), 2600)
+  }
+  useEffect(() => () => clearTimeout(noteTimer.current), [])
+  useEffect(() => {
+    if (notice?.text) say(notice.text)
+  }, [notice?.n])
   const items = useRef(new Map()) // key -> item, for the items on screen
   const live = useRef({}) // latest callbacks, for the window listeners
   live.current = { problem, onSwap, describe, nouns }
   const justDragged = useRef(false)
 
-  const putDown = () => {
-    setSelected(null)
-    setMessage('')
-  }
+  const putDown = () => setSelected(null)
 
   // The draw changed underneath (undo, redo, reset, redraw): what was picked up may have moved
   useEffect(() => putDown(), [draw])
@@ -51,16 +60,23 @@ export function ArrangeProvider({ problem, onSwap, describe, nouns, draw, childr
     if (selected?.kind === 'match' && item.kind === 'slot') item = { kind: 'match', index: Math.floor(item.index / 2) }
     const key = itemKey(item)
     if (!selected || selected.kind !== item.kind) {
+      setNote('')
       setSelected(item)
-      setMessage(`${live.current.describe(item)} picked up. Tap another ${live.current.nouns[item.kind]} to swap, or tap it again to put it down.`)
       return
     }
     if (itemKey(selected) === key) return putDown()
     const why = live.current.problem(selected, item)
-    if (why) return setMessage(why === 'same' ? '' : `Can't swap: ${why}`)
+    if (why === 'same') return // e.g. a bye onto another bye: nothing would change
+    if (why) return say(`Can't swap: ${why}`)
     live.current.onSwap(selected, item)
     putDown()
   }
+
+  // What the notice says: a short note if there is one, otherwise how to finish a tap-swap
+  const hint = selected
+    ? `${describe(selected)} picked up. Tap another ${nouns[selected.kind]} to swap, or tap it again to put it down.`
+    : ''
+  const message = note || hint
 
   // Mouse dragging. A ghost copy follows the pointer; the item under it lights up.
   function press(e, item) {
@@ -98,6 +114,7 @@ export function ArrangeProvider({ problem, onSwap, describe, nouns, draw, childr
     }
 
     const move = (ev) => {
+      if (ghost && ev.buttons === 0) return end(ev) // released outside the window: drop nothing
       pointer = { x: ev.clientX, y: ev.clientY }
       if (!ghost) {
         if (Math.hypot(pointer.x - start.x, pointer.y - start.y) < DRAG_START) return
@@ -122,7 +139,7 @@ export function ArrangeProvider({ problem, onSwap, describe, nouns, draw, childr
         document.body.append(ghost, tag)
         document.body.classList.add('arrange-dragging')
         setSelected(null)
-        setMessage('')
+        setNote('')
         frame = requestAnimationFrame(scroll)
       }
       ghost.style.transform = `translate(${pointer.x + 14}px, ${pointer.y - 18}px) rotate(-2deg)`
@@ -143,6 +160,7 @@ export function ArrangeProvider({ problem, onSwap, describe, nouns, draw, childr
       window.removeEventListener('pointerup', end)
       window.removeEventListener('pointercancel', end)
       window.removeEventListener('keydown', escape)
+      window.removeEventListener('blur', end)
       cancelAnimationFrame(frame)
       if (!ghost) return // just a click: tap() handles it
       ghost.remove()
@@ -160,6 +178,7 @@ export function ArrangeProvider({ problem, onSwap, describe, nouns, draw, childr
     window.addEventListener('pointerup', end)
     window.addEventListener('pointercancel', end)
     window.addEventListener('keydown', escape)
+    window.addEventListener('blur', end) // switched to another window mid-drag: drop nothing
   }
 
   // The state classes for an item: picked up, being dragged, could swap, under the pointer

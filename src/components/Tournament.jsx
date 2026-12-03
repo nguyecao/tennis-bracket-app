@@ -19,6 +19,7 @@ import { entrantWords } from '../lib/entrants'
 // onScore (host): save a match score; only used when the tournament keeps score.
 // onScoringChange (host): told which match's score box is open (or null), so viewers can hold
 // that match's alerts until the score is in. hostScoring (viewer): that match id, from the host.
+// focus (host): { match } | { group } | { title } with a changing n: show that spot (after an undo)
 // preview: the setup page's preview of the draw: just the draw (tabs only for group stages), no
 // title, PDF, Players tab or live extras; first-round players and matches can be moved.
 export default function Tournament({
@@ -35,6 +36,7 @@ export default function Tournament({
   onScoringChange,
   hostScoring = null,
   preview = false,
+  focus = null,
 }) {
   const brackets = getBrackets(t)
   const { groups, main, consolation, labels, drawSeeds } = brackets
@@ -115,15 +117,30 @@ export default function Tournament({
     // after the tab has drawn: scroll the match into view (sideways too, on phones) and glow
     setTimeout(() => {
       const el = document.querySelector(`[data-match="${a.matchId}"]`)
-      if (!el) return
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-      el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center', inline: 'center' })
-      el.classList.remove('glow')
-      void el.offsetWidth // restart the glow if it's already running
-      el.classList.add('glow')
-      setTimeout(() => el.classList.remove('glow'), 2200)
+      if (el) showAndGlow(el, { always: true })
     }, tab !== target ? 120 : 0)
   }
+
+  // After an undo or redo: switch to the tab it happened on, bring it into view, glow.
+  // Only for undos made while this bracket is showing, never one from before it opened.
+  const openedWith = useRef(focus?.n)
+  useEffect(() => {
+    if (!focus || focus.n === openedWith.current) return
+    const want =
+      focus.group != null || focus.match?.startsWith('g') ? (groups ? 'groups' : null) : focus.match ? (main ? 'main' : null) : null
+    const switching = want && tab !== want
+    if (switching) switchTab(want)
+    const timer = setTimeout(() => {
+      const el = focus.match
+        ? document.querySelector(`[data-match="${focus.match}"]`)
+        : focus.group != null
+          ? document.querySelector(`[data-group="${focus.group}"]`)
+          : document.querySelector('.tournament-title')
+      if (el) showAndGlow(el) // gone after the undo (e.g. a match that no longer exists): stay put
+    }, switching ? 120 : 0)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.n])
 
 
   // Numbers shown on the tabs
@@ -344,6 +361,30 @@ export default function Tournament({
     </>
   )
 }
+
+// Scroll an element into view (only if it isn't already; always: even then), then make it glow.
+// Leaves room for the header at the top and the floating buttons at the bottom.
+function showAndGlow(el, { always = false } = {}) {
+  const r = el.getBoundingClientRect()
+  const tall = r.height > innerHeight * 0.6
+  const box = el.closest('.bracket')?.getBoundingClientRect()
+  const offScreen =
+    r.top < 64 ||
+    r.top > innerHeight - 120 ||
+    (!tall && r.bottom > innerHeight - 90) ||
+    (box && (r.left < box.left || r.right > box.right))
+  if (always || offScreen) {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: tall ? 'start' : 'center', inline: 'center' })
+  }
+  // Only one thing glows at a time: a quick second undo moves the glow, it doesn't add one
+  clearTimeout(glowTimer)
+  document.querySelectorAll('.glow').forEach((other) => other.classList.remove('glow'))
+  void el.offsetWidth // restart the glow if it's already running
+  el.classList.add('glow')
+  glowTimer = setTimeout(() => el.classList.remove('glow'), 2200)
+}
+let glowTimer = 0
 
 function DownloadIcon() {
   return (
