@@ -4,8 +4,9 @@ import { formatTime } from '../lib/times'
 
 // Every player with where they stand. Tap one to highlight them (★) across all tabs.
 // alertsOn / onAlertsChange (viewers only): the Match alerts switch. Leave out to hide it.
-export default function Players({ t, words: w, brackets, groupWord, seedOf, followed, onToggle, onClear, alertsOn = null, onAlertsChange }) {
-  const sched = { times: t.times || {}, courts: t.matchCourts || {} }
+// live: { [matchId]: court } for matches on court right now
+export default function Players({ t, words: w, brackets, groupWord, seedOf, followed, onToggle, onClear, alertsOn = null, onAlertsChange, live = {} }) {
+  const sched = { times: t.times || {}, courts: t.matchCourts || {}, live }
   const [search, setSearch] = useState('')
   const all = playerSummaries(t, brackets)
   const query = search.trim().toLowerCase()
@@ -95,12 +96,22 @@ export default function Players({ t, words: w, brackets, groupWord, seedOf, foll
 const SHORT_ROUND = { Final: 'Final', Semifinals: 'SF', Quarterfinals: 'QF' }
 const shortRound = (round) => SHORT_ROUND[round] || round.replace('Round of ', 'R')
 
-// sched: { times, courts } by match id; a player's next scheduled match shows its time and court
-function statusLines(p, word, { times, courts } = {}) {
+// sched: { times, courts, live } by match id; a player's next scheduled match shows its time and
+// court, or the court they're on right now
+function statusLines(p, word, { times, courts, live } = {}) {
   const lines = []
   const ordinal = (n) => ['1st', '2nd', '3rd'][n - 1] || `${n}th`
   // the time and court get their own line, so a narrow phone never cuts them off
   const timeLine = (matchId, opponent) => {
+    if (live?.[matchId]) {
+      const vs = opponent ? ` vs ${opponent}` : ''
+      lines.push({
+        text: `On court now${vs} 📍\u00a0${live[matchId]}`,
+        short: `On court${vs} 📍\u00a0${live[matchId]}`,
+        tone: 'time-line live-line',
+      })
+      return
+    }
     const time = times?.[matchId] && formatTime(times[matchId])
     const court = courts?.[matchId]
     if (!time && !court) return
@@ -129,6 +140,7 @@ function statusLines(p, word, { times, courts } = {}) {
       // their earliest timed group match still to play; else one with just a court
       const upcoming = g.upcoming || []
       const next =
+        upcoming.find((m) => live?.[m.id]) ||
         upcoming.filter((m) => times?.[m.id]).sort((x, y) => times[x.id].localeCompare(times[y.id]))[0] ||
         upcoming.find((m) => courts?.[m.id])
       lines.push({ text: `${where} · ${record} so far`, short: `${where} · ${record}` })

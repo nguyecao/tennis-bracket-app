@@ -72,3 +72,25 @@ export function alertsFor(matchId, t, brackets, followed) {
   }
   return out
 }
+
+// The alert for a match going on court (or moving court), if a highlighted player is in it:
+// { kind: 'court', matchId, court, moved, name, opponent, both, where, tab }
+// moved: the court it moved from (or false: it just went on)
+export function courtAlertFor(matchId, court, moved, brackets, followed, places) {
+  const m = brackets.all.find((x) => x.id === matchId)
+  if (!m || !m.a || !m.b) return null
+  const a = followed.has(m.a)
+  const b = followed.has(m.b)
+  if (!a && !b) return null
+  return {
+    kind: 'court',
+    matchId,
+    court,
+    moved,
+    both: a && b,
+    name: a && b ? `${m.a} & ${m.b}` : a ? m.a : m.b,
+    opponent: a ? m.b : m.a,
+    where: places?.get(matchId) || '',
+    tab: matchId.startsWith('g') ? 'groups' : 'main',
+  }
+}

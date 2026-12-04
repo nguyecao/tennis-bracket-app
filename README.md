@@ -7,11 +7,12 @@ Enter 2–128 names and generate a single-elimination bracket. No database — e
 - **Preview the draw** (setup page): once the list is valid, the draw appears below the setup exactly as it will be generated. Drag a player onto another to swap them (in a group stage, within or between groups), or move a whole first-round match by its handle ⠿ (its time and court go with it). On phones, tap one and then another. Swaps that would put two byes in one match are blocked. Schedule matches with "+ Time" here too. **Undo / Redo** (Ctrl+Z / Ctrl+Shift+Z), **Reset** back to the original draw, and **Reshuffle** (shuffle mode). Until you move someone, the preview follows your setup as you type; after that, changing the players, seeding, format or group size shows a **Redraw** prompt instead, so your arrangement is never lost by accident. Then **Generate bracket**.
 - **Consolation bracket** (optional) collects every player who loses their first match.
 - Click a player to advance them; click again to undo.
-- **Undo / Redo** (host): undo winners, scores, tie order, times and courts, name/date/info edits and Clear results, one step at a time (up to 50); Ctrl+Z / Ctrl+Shift+Z work too. Viewers see the change instantly. The history lasts for the browser tab and resets with a new tournament.
+- **Undo / Redo** (host): undo winners, scores, tie order, times and courts, matches put on courts, court edits, name/date/info edits and Clear results, one step at a time (up to 50); Ctrl+Z / Ctrl+Shift+Z work too. Viewers see the change instantly. The history lasts for the browser tab and resets with a new tournament.
 - **Tournament name and date** are optional and editable on the bracket (✎). With no name, the theme's name is used.
 - **Tournament info** (optional): free text shown under the name and date (where and when, format, prizes, contact). Line breaks are kept and web addresses become links; long info shows a few lines with "Show more". The host can edit it any time, and viewers see changes live.
 - **Players or teams**: choose what's entered in setup. With teams (doubles pairs, clubs, schools…) the app says "teams" everywhere: setup, the Teams tab, alerts and the PDF.
 - **Courts** (optional): add courts in setup. Each new one is named "Court 1", "Court 2"… and can be renamed (e.g. "Courts 3 & 4" for team matches, or "Stadium"). The host can then put any match on a court alongside its time.
+- **Courts panel** (above the draw, when the tournament has courts): every court drawn from above, showing the match being played on it, how long it's been on ("Live · 18 min"), and what's next on the open ones. The host puts a match on a court by dragging it there (with a mouse; if the panel is scrolled out of sight or hidden, a small pop-up of the courts appears at the top of the window to drop it on), by tapping an open court and picking a match, or with **Start now** in the Time & court box. Tap a court in use to move its match or take it off; entering the result takes it off by itself. A match's players can't be on two courts at once. **Edit** renames, adds or removes courts mid-tournament (a tournament with none gets an **Add courts** button). Viewers see it all live, with "Live · Court 2" on the match in the draw and "On court now" on the Players tab; a ★ player's match going on court (or moving) sends them an alert. **Hide** folds the panel away, remembered per device.
 - **Match times**: the host can tap "+ Time" above any match (draw, consolation or group stage) to schedule it; the time then shows above the match for everyone, live. Tap a time to change or remove it. The Players tab shows each player's next scheduled match time.
 - **Keep score** (optional): tap "+ Add score" under a match and enter any number of sets (1–5) in any format; the winner is filled in automatically. Turn on **Use scores to break ties in groups** to rank tied players by set difference, then game difference (after head-to-head).
 - **Match alerts** (viewers): when a ★ player's match finishes, a banner says who won or lost, the score, and what's next. Tap it to jump to the match. Results that finished while the page was closed show when you come back. Switch them off on the Players tab.
@@ -78,7 +79,8 @@ src/
     TimeEditor.jsx        host's box for setting a match's time and court
     QrShare.jsx           QR code card + enlarged view
     Modal.jsx             confirmation dialogs
-    MatchAlerts.jsx       alerts when a ★ player's match finishes
+    MatchAlerts.jsx       alerts when a ★ player's match finishes or goes on court
+    Courts.jsx            Courts panel, a court's menu, the court editor, dragging matches onto courts
     Celebration.jsx       confetti + champion card when a final is decided
     Cheers.jsx            Cheer button, tray, and floating cheers
   lib/
@@ -100,6 +102,7 @@ src/
     times.js              match times: checking, formatting
     entrants.js           players or teams: the words the app uses
     courts.js             courts: names, checking, setting a match's time and court
+    onCourt.js            what's on each court now: putting matches on / off, renaming courts
     dates.js              date helpers
     alerts.js             what each match alert says
     cheers.js             cheer emoji, spam limit, and cheer events

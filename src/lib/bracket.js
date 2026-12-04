@@ -2,7 +2,7 @@ import { getGroups, mainDrawFromGroups } from './groups'
 import { scoreWinner, isScore } from './scores'
 import { isInfo } from './info'
 import { isTimes } from './times'
-import { isCourtList, isMatchCourts } from './courts'
+import { isCourtList, isMatchCourts, isPlaying } from './courts'
 import { isEntrants } from './entrants'
 export const BYE = '__BYE__'
 
@@ -126,8 +126,20 @@ function prune(t) {
     if (t.winners[m.id] && t.winners[m.id] === m.winner) kept[m.id] = m.winner
     if (m.score) scores[m.id] = t.scores[m.id]
   }
-  return { ...t, winners: kept, ...(t.scores ? { scores } : {}) }
+  return { ...t, winners: kept, ...(t.scores ? { scores } : {}), ...(t.playing ? { playing: stillPlaying(t.playing, all) } : {}) }
 }
+
+// A match leaves its court once it has a result, or if it no longer has its two players
+// (an earlier result changed)
+export const readyToPlay = (m) => !!m && !!m.a && !!m.b && m.a !== BYE && m.b !== BYE && !m.winner
+function stillPlaying(playing, all) {
+  const out = {}
+  for (const m of all) if (playing[m.id] && readyToPlay(m)) out[m.id] = playing[m.id]
+  return out
+}
+
+// Clear results: every match back to unplayed (matches on court that still have their players stay on)
+export const withoutResults = (t) => prune({ ...t, winners: {}, tieOrder: {}, scores: {} })
 
 // Save a match score (an empty list clears it). If the score shows who won,
 // that player is set as the winner automatically.
@@ -192,6 +204,7 @@ export function isTournament(t) {
   if (t.courts != null && !isCourtList(t.courts)) return false
   if (t.entrants != null && !isEntrants(t.entrants)) return false
   if (t.matchCourts != null && !isMatchCourts(t.matchCourts)) return false
+  if (t.playing != null && !isPlaying(t.playing)) return false
   if (t.scoring != null && typeof t.scoring !== 'boolean') return false
   if (t.scoreTiebreak != null && typeof t.scoreTiebreak !== 'boolean') return false
   if (t.scores != null && (typeof t.scores !== 'object' || !Object.values(t.scores).every(isScore))) return false

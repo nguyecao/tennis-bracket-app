@@ -1,0 +1,519 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import Modal from './Modal'
+import { MAX_COURTS, MAX_COURT_NAME, nextCourtName } from '../lib/courts'
+import { courtListProblem, elapsed, placeProblem, shortName } from '../lib/onCourt'
+import { formatTime } from '../lib/times'
+import { BYE } from '../lib/bracket'
+
+// The Courts panel above the draw: every court, and the match on it right now.
+// board: courtBoard() (what's on each court). places: matchPlaces() (where each match sits).
+// now: the time on the host's clock (for "Live · 18 min").
+// host (host only): { onOpen(court), onEdit(), dragFrom(e, court) }. Viewers get onShow(matchId).
+export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden, onHiddenChange, host, onShow }) {
+  const courts = t.courts || []
+  const inUse = board.byCourt.size
+  const count = inUse ? `${inUse} of ${courts.length} in use` : courts.length === 1 ? 'Open' : `All ${courts.length} open`
+
+  // The next match planned for each open court: the earliest timed one, else the first
+  const next = new Map()
+  for (const [id, court] of Object.entries(t.matchCourts || {})) {
+    if (board.byCourt.has(court) || board.byMatch[id] || !places.has(id)) continue
+    const m = board.all.get(id)
+    if (!m || m.winner || m.a === BYE || m.b === BYE) continue
+    const time = t.times?.[id] || '99:99'
+    const best = next.get(court)
+    if (!best || time < best.time) next.set(court, { m, time })
+  }
+
+  return (
+    <section className={`courts-card${hidden ? ' collapsed' : ''}`} aria-label="Courts">
+      <div className="courts-head">
+        <h2>Courts</h2>
+        <span className="courts-count">
+          {inUse > 0 && <i className="live-dot" aria-hidden="true" />}
+          {count}
+        </span>
+        <span className="courts-actions">
+          {host && !hidden && (
+            <button className="courts-toggle" onClick={host.onEdit}>
+              Edit
+            </button>
+          )}
+          <button className="courts-toggle" aria-expanded={!hidden} onClick={() => onHiddenChange(!hidden)}>
+            {hidden ? 'Show' : 'Hide'}
+          </button>
+        </span>
+      </div>
+      {!hidden && (
+        <div className="courts-grid">
+          {courts.map((court) => {
+            const on = board.byCourt.get(court)
+            const planned = next.get(court)
+            return (
+              <Court
+                key={court}
+                court={court}
+                on={on}
+                where={on && places.get(on.match.id)}
+                planned={planned?.m}
+                plannedWhere={planned && places.get(planned.m.id)}
+                followed={followed}
+                seedFor={seedFor}
+                now={now}
+                host={host}
+                onShow={onShow}
+              />
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Court({ court, on, where, planned, plannedWhere, followed, seedFor, now, host, onShow }) {
+  const m = on?.match
+  const time = m && elapsed(on.since, now)
+  // Surnames fit on a court; if both players share one, use their full names
+  const short = m && (shortName(m.a) === shortName(m.b) ? [m.a, m.b] : [shortName(m.a), shortName(m.b)])
+  const label = m
+    ? `${court}: ${m.a} vs ${m.b}, ${where || 'live'}${time ? `, on for ${time}` : ''}`
+    : `${court}: open${planned ? `, next ${planned.a && planned.b ? `${planned.a} vs ${planned.b}` : plannedWhere}` : ''}`
+  // Host: open the court's menu (or drag its match to another court). Viewer: show the match.
+  const click = host ? () => host.onOpen(court) : m ? () => onShow(m.id) : null
+  const Tag = click ? 'button' : 'div'
+
+  return (
+    <Tag
+      className={`ct ${m ? 'live' : 'open'}`}
+      data-court={court}
+      onClick={click || undefined}
+      onPointerDown={host && m ? (e) => host.dragFrom(e, court) : undefined}
+      aria-label={label}
+      title={click ? (host ? (m ? 'Move this match or take it off' : 'Put a match on this court') : 'Show this match') : undefined}
+    >
+      <span className="ct-head">
+        <b>{court}</b>
+        <span className="ct-status">
+          {m ? (
+            <>
+              <i aria-hidden="true" />
+              Live{time ? ` · ${time}` : ''}
+            </>
+          ) : (
+            'Open'
+          )}
+        </span>
+      </span>
+      <span className="ct-surface" aria-hidden="true">
+        <span className="l l-outer" />
+        <span className="l l-singles" />
+        <span className="l l-service" />
+        <span className="l l-center" />
+        <span className="net" />
+        {m ? (
+          [m.a, m.b].map((p, k) => (
+            <span key={k} className={`ct-side ${k ? 'b' : 'a'}${followed.has(p) ? ' starred' : ''}`}>
+              <span>
+                {seedFor(m, p) && <b className="sd">{seedFor(m, p)}</b>}
+                {followed.has(p) && '★ '}
+                {short[k]}
+              </span>
+            </span>
+          ))
+        ) : (
+          <span className="ct-empty">
+            <span>
+              {host ? (
+                <>
+                  <span className="mouse-only">Drop a match</span>
+                  <span className="touch-only">Tap to add</span>
+                </>
+              ) : (
+                'Open'
+              )}
+            </span>
+          </span>
+        )}
+      </span>
+      <span className="ct-foot">
+        {m ? (
+          <>
+            <span>{where}</span>
+            {m.score?.length > 0 && <b>{m.score.map(([a, b]) => `${a}-${b}`).join(' ')}</b>}
+          </>
+        ) : planned ? (
+          // players not known yet (e.g. a semifinal): say which match instead
+          <span>Next: {planned.a && planned.b ? `${shortName(planned.a)} v ${shortName(planned.b)}` : plannedWhere}</span>
+        ) : (
+          <span>&nbsp;</span>
+        )}
+      </span>
+    </Tag>
+  )
+}
+
+// The courts panel is open or hidden, remembered on this device
+const HIDDEN = 'tennis-bracket-courts-hidden'
+export function useCourtsHidden() {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(HIDDEN) === '1'
+    } catch {
+      return false
+    }
+  })
+  const set = (value) => {
+    setHidden(value)
+    try {
+      localStorage.setItem(HIDDEN, value ? '1' : '0')
+    } catch {
+      // storage blocked: lasts for this visit
+    }
+  }
+  return [hidden, set]
+}
+
+// The current time, updated every few seconds while running (for match timers). skew: how far
+// this device's clock is ahead of the host's, so everyone sees the same number of minutes.
+export function useNow(skew = 0, running = true, every = 10000) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!running) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), every)
+    return () => clearInterval(timer)
+  }, [running, every])
+  return (running ? now : Date.now()) - skew
+}
+
+// Host: one court's menu. Open court: pick a match to put on it. Court in use: move its
+// match to another court, or take it off.
+// ready: the matches that can go on a court, in order: [{ m, where }]
+export function CourtSheet({ court, t, board, ready, places, words, now, onPlace, onMove, onOff, onClose }) {
+  const on = board.byCourt.get(court)
+  const m = on?.match
+  const time = m && elapsed(on.since, now)
+  const courts = t.courts || []
+
+  if (m) {
+    const others = courts.filter((c) => c !== court)
+    return (
+      <Modal title={court} onClose={onClose} className="court-sheet">
+        <p className="sheet-match">
+          <strong>{m.a}</strong> vs <strong>{m.b}</strong>
+          <span className="muted">
+            {' '}
+            · {places.get(m.id)} · <span className="sheet-live">Live{time ? ` for ${time}` : ''}</span>
+          </span>
+        </p>
+        {others.length > 0 && (
+          <>
+            <h3 className="sheet-label">Move to</h3>
+            <div className="sheet-options">
+              {others.map((c) => {
+                const there = board.byCourt.get(c)?.match
+                return (
+                  <button key={c} className="sheet-opt" disabled={!!there} onClick={() => onMove(m.id, c)}>
+                    <span className="mini-court" aria-hidden="true" />
+                    <span className="opt-name">{c}</span>
+                    <small className={there ? 'busy' : 'free'}>
+                      {there ? `In use · ${shortName(there.a)} vs ${shortName(there.b)}` : 'Open'}
+                    </small>
+                  </button>
+                )
+              })}
+            </div>
+          </>
+        )}
+        <p className="muted sheet-hint">
+          The match comes off the court by itself when you enter its result.
+        </p>
+        <button className="text-button sheet-off" onClick={() => onOff(m.id)}>
+          Take off court
+        </button>
+      </Modal>
+    )
+  }
+
+  // Matches planned for this court first, then by time, then in draw order
+  const order = [...ready].sort((x, y) => {
+    const here = (r) => (t.matchCourts?.[r.m.id] === court ? 0 : 1)
+    const time = (r) => t.times?.[r.m.id] || '99:99'
+    return here(x) - here(y) || time(x).localeCompare(time(y)) || x.i - y.i
+  })
+  return (
+    <Modal title={court} onClose={onClose} className="court-sheet">
+      <p className="sheet-match muted">Pick a match to put on {court}.</p>
+      {order.length === 0 ? (
+        <p className="sheet-empty">
+          No matches are ready right now. A match is ready once both its {words.many} are known and it has no result yet.
+        </p>
+      ) : (
+        <div className="sheet-options scroll">
+          {order.map(({ m }) => {
+            const problem = placeProblem(board, m, court, words)
+            const planned = t.matchCourts?.[m.id]
+            const time = t.times?.[m.id]
+            return (
+              <button key={m.id} className={`sheet-opt match-opt${planned === court ? ' planned' : ''}`} disabled={!!problem} onClick={() => onPlace(m.id, court)}>
+                <span className="opt-name">
+                  {m.a} <span className="muted">vs</span> {m.b}
+                </span>
+                <small>
+                  {problem ? (
+                    <span className="busy">{problem}</span>
+                  ) : (
+                    <>
+                      {places.get(m.id)}
+                      {time && ` · 🕘 ${formatTime(time)}`}
+                      {planned && ` · 📍 ${planned === court ? 'Planned here' : planned}`}
+                    </>
+                  )}
+                </small>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+// Host: rename, add or remove courts during the tournament
+export function CourtsEditor({ t, board, onSave, onClose }) {
+  const [rows, setRows] = useState(() => (t.courts || []).map((name, i) => ({ key: i, from: name, name })))
+  const nextKey = useRef(rows.length)
+  const list = useRef(null)
+  const added = useRef(false)
+  useEffect(() => {
+    if (!added.current) return
+    added.current = false
+    const inputs = list.current?.querySelectorAll('input')
+    inputs?.[inputs.length - 1]?.select()
+  }, [rows.length])
+  const add = () => {
+    added.current = true
+    setRows((r) => [...r, { key: nextKey.current++, from: null, name: nextCourtName(r.map((x) => x.name)) }])
+  }
+  // Show what to fix only once Save is tried (or after a fix), not while the host is typing
+  const [tried, setTried] = useState(false)
+  const problem = courtListProblem(rows)
+  const save = () => (problem ? setTried(true) : onSave(rows))
+  const lower = rows.map((r) => r.name.trim().toLowerCase())
+  const removedLive = (t.courts || []).filter((c) => board.byCourt.has(c) && !rows.some((r) => r.from === c))
+
+  return (
+    <Modal title="Courts" confirmLabel="Save" onConfirm={save} onClose={onClose} className="courts-editor">
+      <p className="muted">Rename courts or add more. Matches stay on their court when it's renamed.</p>
+      {rows.length > 0 && (
+        <ol className="court-list" ref={list}>
+          {rows.map((r, i) => (
+            <li key={r.key}>
+              <input
+                value={r.name}
+                maxLength={MAX_COURT_NAME}
+                aria-label={`Court ${i + 1} name`}
+                placeholder={`Court ${i + 1}`}
+                className={tried && (!r.name.trim() || lower.indexOf(r.name.trim().toLowerCase()) !== i) ? 'dupe' : ''}
+                onChange={(e) => setRows(rows.map((x) => (x.key === r.key ? { ...x, name: e.target.value } : x)))}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return
+                  e.preventDefault()
+                  if (i === rows.length - 1 && rows.length < MAX_COURTS) add()
+                  else list.current?.querySelectorAll('input')[i + 1]?.focus()
+                }}
+              />
+              <button
+                className="court-remove"
+                aria-label={`Remove ${r.name.trim() || `court ${i + 1}`}`}
+                title="Remove"
+                onClick={() => setRows(rows.filter((x) => x.key !== r.key))}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      {rows.length < MAX_COURTS && (
+        <button className="text-button add-court" onClick={add}>
+          + Add court
+        </button>
+      )}
+      {removedLive.length > 0 && (
+        <p className="court-warn">
+          {removedLive.join(', ')} {removedLive.length > 1 ? 'have matches' : 'has a match'} on right now.
+          Removing {removedLive.length > 1 ? 'them' : 'it'} takes the match off.
+        </p>
+      )}
+      {tried && problem && (
+        <p className="court-warn" role="alert">
+          {problem}
+        </p>
+      )}
+    </Modal>
+  )
+}
+
+// Host, with a mouse: drag a match from the draw (or from one court to another) onto a court.
+// A press that doesn't move is still a normal click (picking a winner, opening a menu).
+// check(matchId, court): why it can't go there, or null. describe(matchId, court): the hint
+// shown while dragging. onDrop(matchId, court). onBegin(): the drag started; returns true if it
+// put up the courts pop-up (CourtDock), so the window doesn't scroll up under it. onEnd().
+export function useCourtDrag({ check, describe, onDrop, onBegin, onEnd }) {
+  const latest = useRef(null)
+  latest.current = { check, describe, onDrop, onBegin, onEnd }
+  const stop = useRef(null)
+  useEffect(() => () => stop.current?.(), [])
+
+  return function start(e, matchId, source) {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || stop.current) return
+    const x0 = e.clientX
+    const y0 = e.clientY
+    let drag = null // { ghost, tag, offX, offY } once the pointer has moved far enough
+    let over = null // the court tile under the pointer
+    let pointer = { x: x0, y: y0 }
+    let frame = 0
+    let docked = false // the courts pop-up is up
+
+    const findCourt = () => {
+      // the ghost ignores the pointer, so this finds what's underneath it
+      const el = document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-court]')
+      if (el !== over) {
+        over?.classList.remove('drop-ok', 'drop-no')
+        over = el
+      }
+      const court = over?.dataset.court
+      const problem = court ? latest.current.check(matchId, court) : null
+      over?.classList.toggle('drop-ok', !!court && !problem)
+      over?.classList.toggle('drop-no', !!problem)
+      drag.tag.textContent = court ? problem || latest.current.describe(matchId, court) : 'Drop on a court'
+      drag.tag.classList.toggle('no', !!problem)
+      return court && !problem ? court : null
+    }
+    const place = () => {
+      // Over the courts pop-up, the match shrinks and sits below the pointer, so the small
+      // courts stay in sight
+      const dock = docked && document.querySelector('.court-dock')?.getBoundingClientRect()
+      const small = dock && pointer.y < dock.bottom + 24 && pointer.x > dock.left - 24 && pointer.x < dock.right + 24
+      drag.ghost.style.transform = small
+        ? `translate(${pointer.x + 10}px, ${pointer.y + 44}px) scale(0.45) rotate(-2deg)`
+        : `translate(${pointer.x - drag.offX}px, ${pointer.y - drag.offY}px) rotate(-2deg)`
+      drag.tag.style.transform = `translate(${pointer.x + 14}px, ${pointer.y + 18}px)`
+    }
+    // Near the top or bottom of the window: scroll, so the courts can be reached from far down the draw
+    const scroll = () => {
+      const edge = 70
+      // with the pop-up up, its courts are the target at the top: only scroll down
+      const speed =
+        pointer.y < edge && !docked ? -(edge - pointer.y) / 3 : pointer.y > innerHeight - edge ? (pointer.y - innerHeight + edge) / 3 : 0
+      if (speed) {
+        window.scrollBy(0, Math.max(-24, Math.min(24, speed)))
+        findCourt()
+      }
+      frame = requestAnimationFrame(scroll)
+    }
+    const begin = () => {
+      const r = source.getBoundingClientRect()
+      const ghost = source.cloneNode(true)
+      ghost.removeAttribute('data-match')
+      ghost.removeAttribute('data-court')
+      ghost.querySelectorAll('.match-time, .score-bar').forEach((x) => x.remove())
+      ghost.classList.add('court-ghost')
+      ghost.classList.remove('glow')
+      ghost.style.width = `${r.width}px`
+      const tag = document.createElement('div')
+      tag.className = 'court-drag-tag'
+      document.body.append(ghost, tag)
+      source.classList.add('court-drag-source')
+      document.body.classList.add('court-dragging')
+      getSelection()?.removeAllRanges()
+      docked = !!latest.current.onBegin?.()
+      frame = requestAnimationFrame(scroll)
+      return { ghost, tag, offX: Math.min(x0 - r.left, r.width / 2), offY: Math.min(y0 - r.top, 24) }
+    }
+
+    const move = (ev) => {
+      pointer = { x: ev.clientX, y: ev.clientY }
+      if (!drag) {
+        if (Math.hypot(pointer.x - x0, pointer.y - y0) < 6) return
+        drag = begin()
+      }
+      ev.preventDefault()
+      place()
+      findCourt()
+    }
+    const finish = (drop) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('blur', cancel)
+      stop.current = null
+      if (!drag) return
+      cancelAnimationFrame(frame)
+      over?.classList.remove('drop-ok', 'drop-no')
+      drag.ghost.remove()
+      drag.tag.remove()
+      source.classList.remove('court-drag-source')
+      document.body.classList.remove('court-dragging')
+      latest.current.onEnd?.()
+      // The press ends with a click on whatever it started on: that's not a pick
+      const swallow = (ev) => {
+        ev.stopPropagation()
+        ev.preventDefault()
+      }
+      window.addEventListener('click', swallow, { capture: true, once: true })
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0)
+      if (drop) latest.current.onDrop(matchId, drop)
+    }
+    const up = (ev) => {
+      if (!drag) return finish(null)
+      pointer = { x: ev.clientX, y: ev.clientY }
+      finish(findCourt())
+    }
+    const cancel = () => finish(null)
+    const key = (ev) => {
+      if (ev.key !== 'Escape' || !drag) return
+      ev.preventDefault()
+      ev.stopPropagation()
+      finish(null)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('blur', cancel)
+    stop.current = cancel
+  }
+}
+
+// While dragging a match with the Courts panel out of sight: the courts in a small pop-up at the
+// top of the window, to drop it on. Each court works like its tile in the panel (data-court).
+export function CourtDock({ courts, board }) {
+  return createPortal(
+    <div className="court-dock" role="presentation">
+      <p className="court-dock-title">Drop on a court</p>
+      <div className="court-dock-list">
+        {courts.map((court) => {
+          const m = board.byCourt.get(court)?.match
+          return (
+            <div key={court} className={`ct-mini ${m ? 'live' : 'open'}`} data-court={court}>
+              <span className="ct-mini-court" aria-hidden="true">
+                <span className="l l-outer" />
+                <span className="l l-service" />
+                <span className="l l-center" />
+                <span className="net" />
+              </span>
+              <b>{court}</b>
+              <small>{m ? `${shortName(m.a)} v ${shortName(m.b)}` : 'Open'}</small>
+            </div>
+          )
+        })}
+      </div>
+    </div>,
+    document.body,
+  )
+}

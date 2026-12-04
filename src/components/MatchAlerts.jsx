@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { alertsFor, decidedMatches } from '../lib/alerts'
+import { alertsFor, courtAlertFor, decidedMatches } from '../lib/alerts'
 
-const SHOW_MS = { win: 6000, loss: 4000 }
+const SHOW_MS = { win: 6000, loss: 4000, court: 6000 }
 const MAX_SHOWN = 3 // more than this at once (e.g. back from a locked phone): "+N more"
 const SETTING = 'tennis-bracket-alerts'
 
@@ -41,12 +41,19 @@ export function useAlertsSetting() {
 const HOLD_MS = 5000
 const MAX_SCORE_WAIT_MS = 2 * 60 * 1000
 
-export function useMatchAlerts(t, brackets, followed, enabled, hostScoring = null) {
+//
+// live: { [matchId]: court } for matches on court right now. A ★ player's match going on court
+// (or moving to another court) gets an alert too, after the same hold.
+// places: where each match sits (see onCourt.js), for the alert's text.
+export function useMatchAlerts(t, brackets, followed, enabled, hostScoring = null, live = {}, places = null) {
   const decided = decidedMatches(brackets)
   const seen = useRef(null)
   seen.current ??= decided
+  const seenLive = useRef(null)
+  seenLive.current ??= live
   const latest = useRef(null)
-  latest.current = { t, brackets, followed, enabled, decided, hostScoring }
+  latest.current = { t, brackets, followed, enabled, decided, hostScoring, live, places }
+  const courtHolds = useRef(new Map()) // matchId -> timer for a match waiting to be announced on court
   const holds = useRef(new Map()) // matchId -> timer for a result waiting to be announced
   const waiting = useRef(new Map()) // matchId -> winner, held until the host closes its score box
   const [list, setList] = useState([])
@@ -95,10 +102,55 @@ export function useMatchAlerts(t, brackets, followed, enabled, hostScoring = nul
 
     // Alerts already showing for a result that was then undone or changed go away
     if (changed.size) {
-      setList((old) => old.filter((a) => decided[a.matchId] === (a.kind === 'win' ? a.name : a.opponent)))
+      setList((old) => old.filter((a) => a.kind === 'court' || decided[a.matchId] === (a.kind === 'win' ? a.name : a.opponent)))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature])
+
+  // Matches going on court (or moving court)
+  const liveSignature = Object.entries(live)
+    .map(([id, c]) => `${id}:${c}`)
+    .sort()
+    .join('|')
+  useEffect(() => {
+    const before = seenLive.current
+    seenLive.current = live
+    const courts = latest.current.t.courts || []
+    const renamed = new Map() // old court name -> new, for courts the host renamed
+    for (const [id, court] of Object.entries(live)) {
+      if (before[id] === court) continue
+      const moved = !!before[id]
+      // its court was renamed (the old name is gone), not a move: nothing to announce
+      if (moved && !courts.includes(before[id])) {
+        renamed.set(before[id], court)
+        continue
+      }
+      clearTimeout(courtHolds.current.get(id))
+      courtHolds.current.set(
+        id,
+        setTimeout(() => {
+          courtHolds.current.delete(id)
+          const now = latest.current
+          // still on that court after the hold (a mis-drop that was undone or moved again isn't announced)
+          if (!now.enabled || now.live[id] !== court) return
+          const a = courtAlertFor(id, court, moved && before[id], now.brackets, now.followed, now.places)
+          if (!a) return
+          // replaces an earlier on-court alert for this match that's still showing
+          setList((old) => [...old.filter((x) => !(x.kind === 'court' && x.matchId === id)), { ...a, id: ++nextId.current }])
+        }, HOLD_MS),
+      )
+    }
+    // Off court (result in, taken off, or moved): its on-court alert no longer applies.
+    // A renamed court: the alert showing now says the new name.
+    setList((old) => {
+      const next = old
+        .map((a) => (a.kind === 'court' && renamed.get(a.court) === live[a.matchId] ? { ...a, court: live[a.matchId] } : a))
+        .filter((a) => a.kind !== 'court' || live[a.matchId] === a.court)
+      const same = next.length === old.length && next.every((a, i) => a === old[i])
+      return same ? old : next
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveSignature])
 
   // The host closed a score box: announce the results that were waiting for it
   useEffect(() => {
@@ -115,7 +167,11 @@ export function useMatchAlerts(t, brackets, followed, enabled, hostScoring = nul
   // Leaving the tournament: forget anything still on hold
   useEffect(() => {
     const pending = holds.current
-    return () => pending.forEach(clearTimeout)
+    const courts = courtHolds.current
+    return () => {
+      pending.forEach(clearTimeout)
+      courts.forEach(clearTimeout)
+    }
   }, [])
 
   // Switched off: clear what's showing (anything on hold is skipped when its time comes)
@@ -149,7 +205,7 @@ export function AlertStack({ list, words, onDismiss, onDismissAll, onOpen, onMor
             </span>
             <span>
               <span className="alert-title">
-                +{extra} more result{extra > 1 ? 's' : ''}
+                +{extra} more update{extra > 1 ? 's' : ''}
               </span>
               <span className="alert-sub">See your ★ {words?.many || 'players'} on the {words?.Many || 'Players'} tab</span>
             </span>
@@ -201,6 +257,7 @@ function Alert({ alert: a, onDismiss, onOpen }) {
   }, [leaving])
 
   const win = a.kind === 'win'
+  const court = a.kind === 'court'
   return (
     <div
       className={`match-alert ${a.kind}${leaving ? ' leaving' : ''}${counting ? ' counting' : ''}${paused ? ' paused' : ''}`}
@@ -212,11 +269,15 @@ function Alert({ alert: a, onDismiss, onOpen }) {
     >
       <button className="alert-main" onClick={onOpen}>
         <span className="alert-badge" aria-hidden="true">
-          {win ? '🏆' : '★'}
+          {win ? '🏆' : court ? '🎾' : '★'}
         </span>
         <span>
           <span className="alert-title">
-            {win ? (
+            {court ? (
+              <>
+                <span className="alert-star">★</span> {a.name} {a.both ? 'are' : 'is'} {a.moved ? `now on ${a.court}` : 'on court!'}
+              </>
+            ) : win ? (
               <>
                 <span className="alert-star">★</span> {a.name} won!
               </>
@@ -224,13 +285,21 @@ function Alert({ alert: a, onDismiss, onOpen }) {
               `${a.name} lost`
             )}
           </span>
-          <span className="alert-sub">
-            {a.verb} {a.opponent}
-            {a.score && <b> {a.score}</b>} · {a.next}
-          </span>
+          {court ? (
+            <span className="alert-sub">
+              {a.both ? 'Playing each other' : `Playing ${a.opponent}`}
+              {a.moved ? ` · moved from ${a.moved}` : <> on <b>{a.court}</b></>}
+              {a.where && ` · ${a.where}`}
+            </span>
+          ) : (
+            <span className="alert-sub">
+              {a.verb} {a.opponent}
+              {a.score && <b> {a.score}</b>} · {a.next}
+            </span>
+          )}
           <span className="alert-tap">
-            <span className="touch-only">Tap to see the match</span>
-            <span className="mouse-only">Click to see the match</span>
+            <span className="touch-only">Tap to see the {court ? 'court' : 'match'}</span>
+            <span className="mouse-only">Click to see the {court ? 'court' : 'match'}</span>
           </span>
         </span>
       </button>

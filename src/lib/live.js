@@ -91,9 +91,9 @@ function keepAlive(peer, isStopped, onRetry) {
   })
 }
 
-// Message sent to viewers: { tournament, theme, cheers, scoring }. tournament is null while the
+// Message sent to viewers: { tournament, theme, cheers, scoring, clock }. tournament is null while the
 // host is setting up a new bracket; cheers says whether the host allows cheering; scoring is the
-// match whose score box the host has open (or null).
+// match whose score box the host has open (or null); clock is the host's Date.now() when sent.
 // Cheers travel separately as { cheer: '👏' }.
 const isMessage = (m) =>
   !!m && (m.tournament === null || isTournament(m.tournament)) && typeof m.theme === 'string'
@@ -164,7 +164,7 @@ export function useHost(code, tournament, theme, cheers = true, scoring = null) 
         conn.on('open', () => {
           conns.current.push(conn)
           sync()
-          conn.send(latest.current)
+          conn.send({ ...latest.current, clock: Date.now() })
         })
         const drop = () => {
           conns.current = conns.current.filter((c) => c !== conn)
@@ -211,7 +211,8 @@ export function useHost(code, tournament, theme, cheers = true, scoring = null) 
   }, [code])
 
   useEffect(() => {
-    conns.current.forEach((c) => c.open && c.send({ tournament, theme, cheers, scoring }))
+    const clock = Date.now() // lets viewers line up "on court for 18 min" with the host's clock
+    conns.current.forEach((c) => c.open && c.send({ tournament, theme, cheers, scoring, clock }))
   }, [tournament, theme, cheers, scoring])
 
   // The host's own cheer (already shown on the host's screen) goes to every viewer
@@ -260,7 +261,7 @@ export function useViewer(code) {
       })
       c.on('data', (m) => {
         if (c !== conn) return
-        if (isMessage(m)) setMessage(m)
+        if (isMessage(m)) setMessage({ ...m, skew: Number.isFinite(m.clock) ? Date.now() - m.clock : 0 })
         else if (isCheer(m)) showCheer(m.cheer)
       })
       // A connection that was working and dropped: the host went away. One that never opened:
@@ -330,6 +331,8 @@ export function useViewer(code) {
     theme: message?.theme,
     cheersOn: message?.cheers === true,
     hostScoring: typeof message?.scoring === 'string' ? message.scoring : null,
+    // how far this device's clock is ahead of the host's (ms), for match timers
+    clockSkew: message?.skew || 0,
     sendCheer,
     stuck,
     retry,

@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { withPick, withTieOrder, withScore } from '../lib/bracket'
+import { withPick, withTieOrder, withScore, withoutResults } from '../lib/bracket'
 import { useSavedState } from '../lib/storage'
 import { useTheme } from '../lib/theme'
 import { newChampions } from '../lib/champions'
 import { withSchedule } from '../lib/courts'
+import { withOnCourt, withOffCourt, withCourtList } from '../lib/onCourt'
 import { useHistory, useUndoKeys } from '../lib/history'
 import Header from './Header'
 import Modal from './Modal'
@@ -84,6 +85,17 @@ export default function Host({ startAtHome = false }) {
   const saveScore = (id, sets) =>
     apply(withScore(tournament, id, sets), sets?.length ? 'score' : 'removing the score', { match: id }, { scored: true })
 
+  // Courts panel: put a match on a court (or move it), take it off, rename / add courts
+  const onCourt = {
+    place: (id, court) =>
+      change(withOnCourt(tournament, id, court), tournament.playing?.[id] ? `match moved to ${court}` : `match on ${court}`, { court, match: id }),
+    off: (id) => change(withOffCourt(tournament, id), 'match off court', { court: tournament.matchCourts?.[id], match: id }),
+    // from the Time & court box: save its time and court, and start it there
+    start: (id, value) =>
+      change(withOnCourt(withSchedule(tournament, id, value), id, value.court), `match on ${value.court}`, { court: value.court, match: id }),
+    editCourts: (rows) => change(withCourtList(tournament, rows), 'court changes', { courts: true }),
+  }
+
   // Host's order for group players still tied after head-to-head
   // Ordering tied players can decide (or change) a round robin's champion, so it's checked too
   const reorder = (group, order) => apply(withTieOrder(tournament, group, order), 'tie order', { group })
@@ -95,7 +107,7 @@ export default function Host({ startAtHome = false }) {
   const guard = (title, message, label, action) =>
     hasResults ? setConfirm({ title, message, label, action }) : action()
 
-  const clearResults = () => change({ ...tournament, winners: {}, tieOrder: {}, scores: {} }, 'Clear results')
+  const clearResults = () => change(withoutResults(tournament), 'Clear results')
   const newTournament = () => update({ tournament: null })
 
   return (
@@ -155,6 +167,7 @@ export default function Host({ startAtHome = false }) {
           onTime={setTime}
           onScore={saveScore}
           onScoringChange={setScoringId}
+          onCourt={onCourt}
           defaultName={theme.defaultName}
           shareRoom={state.room}
           focus={focus}

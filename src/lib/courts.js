@@ -50,3 +50,12 @@ export function withSchedule(t, matchId, { time, court }) {
   else delete matchCourts[matchId]
   return { ...t, times, matchCourts }
 }
+
+// Matches being played right now: { [matchId]: since } (when it went on court, ms). Its court is
+// matchCourts[matchId]. See onCourt.js.
+export const isPlaying = (p) =>
+  !!p &&
+  typeof p === 'object' &&
+  !Array.isArray(p) &&
+  Object.keys(p).length <= 2000 &&
+  Object.values(p).every((v) => Number.isFinite(v) && v > 0)

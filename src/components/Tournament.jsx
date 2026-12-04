@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useFollowed } from '../lib/follow'
 import Players from './Players'
-import { BYE, getBrackets } from '../lib/bracket'
+import { BYE, getBrackets, readyToPlay } from '../lib/bracket'
 import Bracket from './Bracket'
 import GroupStage from './GroupStage'
 import TournamentTitle from './TournamentTitle'
@@ -12,6 +12,8 @@ import Celebration, { useCelebrations } from './Celebration'
 import { AlertStack, useAlertsSetting, useMatchAlerts } from './MatchAlerts'
 import { isPoolPlay, groupWord } from '../lib/groups'
 import { entrantWords } from '../lib/entrants'
+import { courtBoard, matchPlaces, placeProblem, shortName } from '../lib/onCourt'
+import { CourtDock, CourtsPanel, CourtSheet, CourtsEditor, useCourtDrag, useCourtsHidden, useNow } from './Courts'
 
 // Tabs: [Group Stage] · Main Draw · Players. Leave out onPick / onReorder for a read-only (viewer) view.
 // defaultName: shown when the tournament has no name (depends on the theme).
@@ -22,6 +24,9 @@ import { entrantWords } from '../lib/entrants'
 // focus (host): { match } | { group } | { title } with a changing n: show that spot (after an undo)
 // preview: the setup page's preview of the draw: just the draw (tabs only for group stages), no
 // title, PDF, Players tab or live extras; first-round players and matches can be moved.
+// onCourt (host): { place(matchId, court), off(matchId), start(matchId, { time, court }),
+// editCourts(rows) } for the Courts panel. clockSkew (viewer): this device's clock minus the
+// host's, so match timers agree.
 export default function Tournament({
   t,
   onPick,
@@ -37,6 +42,8 @@ export default function Tournament({
   hostScoring = null,
   preview = false,
   focus = null,
+  onCourt,
+  clockSkew = 0,
 }) {
   const brackets = getBrackets(t)
   const { groups, main, consolation, labels, drawSeeds } = brackets
@@ -70,14 +77,59 @@ export default function Tournament({
   const [timing, setTiming] = useState(null) // { match, where }: the match being scheduled
   const courts = t.courts || []
   const words = entrantWords(t.entrants)
+
+  // Courts panel: what's on each court right now. The host puts matches on courts (drag one
+  // there with a mouse, or tap a court and pick one), moves them, takes them off; a match comes
+  // off by itself when its result is entered. Viewers see the same, live.
+  const board = courtBoard(t, brackets)
+  const places = matchPlaces(brackets, t.advance)
+  const hostCourts = onCourt && !preview ? onCourt : null
+  const [courtsHidden, setCourtsHidden] = useCourtsHidden()
+  const showCourts = courts.length > 0 && !preview
+  const now = useNow(clockSkew, board.byCourt.size > 0) // ticks only while a match is on
+  const [sheet, setSheet] = useState(null) // the court whose menu is open (host)
+  const [editingCourts, setEditingCourts] = useState(false)
+  const seedFor = (m, p) => (m.id.startsWith('g') ? seedOf(p) : drawSeedOf(p))
+  const describe = (id, court) => {
+    const m = board.all.get(id)
+    const moving = board.byMatch[id]
+    return `${moving ? 'Move' : 'Put'} ${shortName(m.a)} vs ${shortName(m.b)} ${moving ? 'to' : 'on'} ${court}`
+  }
+  const place = (id, court) => {
+    hostCourts.place(id, court)
+    setSheet(null)
+    glowPlaced(court, id)
+  }
+  // Dragging a match while the Courts panel is out of sight (scrolled away, or hidden): a small
+  // pop-up of the courts appears at the top of the window to drop it on
+  const [dock, setDock] = useState(false)
+  const drag = useCourtDrag({
+    check: (id, court) => placeProblem(board, board.all.get(id), court, words),
+    describe,
+    onDrop: place,
+    onBegin: () => {
+      const show = !courtsInView()
+      setDock(show)
+      return show
+    },
+    onEnd: () => setDock(false),
+  })
+  const canDrag = !!hostCourts && showCourts
+
   const timesOn =
-    !!onTime || Object.keys(t.times || {}).length > 0 || Object.keys(t.matchCourts || {}).length > 0
+    !!onTime ||
+    Object.keys(t.times || {}).length > 0 ||
+    Object.keys(t.matchCourts || {}).length > 0 ||
+    Object.keys(board.byMatch).length > 0
   const timeFor = timesOn
     ? (m, where) => ({
         value: t.times?.[m.id] || null,
         court: t.matchCourts?.[m.id] || null,
         addLabel: courts.length ? '+ Time & court' : '+ Time',
         onEdit: onTime ? () => setTiming({ match: m, where }) : null,
+        live: board.byMatch[m.id] || null,
+        onLive: hostCourts ? () => setSheet(board.byMatch[m.id]) : null,
+        onDragStart: canDrag && readyToPlay(m) ? (e, el) => drag(e, m.id, el) : null,
       })
     : null
 
@@ -109,14 +161,20 @@ export default function Tournament({
   // the host doesn't get them). Tapping one shows that match.
   const viewer = !onPick
   const [alertsOn, setAlertsOn] = useAlertsSetting()
-  const alerts = useMatchAlerts(t, brackets, followed, viewer && alertsOn && !preview, hostScoring)
+  const alerts = useMatchAlerts(t, brackets, followed, viewer && alertsOn && !preview, hostScoring, board.byMatch, places)
   function openMatch(a) {
     alerts.dismissMatch(a.matchId) // both alerts, if both players are ★
-    const target = a.tab === 'groups' && groups ? 'groups' : 'main'
+    // a match going on court: show the court (if the panel is open), else the match
+    const tile = a.kind === 'court' && courtTile(a.court)
+    if (tile) return showAndGlow(tile, { always: true })
+    showMatch(a.matchId)
+  }
+  // Switch to the match's tab, scroll it into view (sideways too, on phones) and glow
+  function showMatch(id) {
+    const target = id.startsWith('g') && groups ? 'groups' : 'main'
     if (tab !== target) switchTab(target)
-    // after the tab has drawn: scroll the match into view (sideways too, on phones) and glow
     setTimeout(() => {
-      const el = document.querySelector(`[data-match="${a.matchId}"]`)
+      const el = document.querySelector(`[data-match="${id}"]`)
       if (el) showAndGlow(el, { always: true })
     }, tab !== target ? 120 : 0)
   }
@@ -126,6 +184,13 @@ export default function Tournament({
   const openedWith = useRef(focus?.n)
   useEffect(() => {
     if (!focus || focus.n === openedWith.current) return
+    // A court change: light up the court, if the panel is open (else the match, below)
+    const tile = focus.court ? courtTile(focus.court) : focus.courts ? document.querySelector('.courts-card') : null
+    if (tile) {
+      showAndGlow(tile)
+      return
+    }
+    if (focus.courts) return // the courts were all removed: nothing to show
     const want =
       focus.group != null || focus.match?.startsWith('g') ? (groups ? 'groups' : null) : focus.match ? (main ? 'main' : null) : null
     const switching = want && tab !== want
@@ -234,6 +299,17 @@ export default function Tournament({
               </button>
               )}
             </div>
+            {hostCourts && !courts.length && (
+              <button
+                className="pdf-button courts-button"
+                onClick={() => setEditingCourts(true)}
+                title="Add courts, to show everyone which matches are being played where"
+                aria-label="Add courts"
+              >
+                <CourtIcon />
+                <span className="pdf-label">Add courts</span>
+              </button>
+            )}
             {!preview && (
             <button
               className="pdf-button"
@@ -254,6 +330,30 @@ export default function Tournament({
       </div>
       )}
 
+      {showCourts && (
+        <CourtsPanel
+          t={t}
+          board={board}
+          places={places}
+          followed={followed}
+          seedFor={seedFor}
+          now={now}
+          hidden={courtsHidden}
+          onHiddenChange={setCourtsHidden}
+          host={
+            hostCourts && {
+              onOpen: setSheet,
+              onEdit: () => setEditingCourts(true),
+              dragFrom: (e, court) => {
+                const m = board.byCourt.get(court)?.match
+                if (m) drag(e, m.id, e.currentTarget.querySelector('.ct-surface'))
+              },
+            }
+          }
+          onShow={showMatch}
+        />
+      )}
+
       {/* Content fades and slides in from the side of the tab you picked */}
       <div key={tab} className={`tab-panel from-${direction}`}>
         {tab === 'players' ? (
@@ -268,6 +368,7 @@ export default function Tournament({
             onClear={clear}
             alertsOn={viewer ? alertsOn : null}
             onAlertsChange={setAlertsOn}
+            live={board.byMatch}
           />
         ) : groups && (tab === 'groups' || !main) ? (
           <GroupStage
@@ -331,10 +432,57 @@ export default function Tournament({
           value={{ time: t.times?.[timing.match.id], court: t.matchCourts?.[timing.match.id] }}
           courts={courts}
           where={timing.where}
+          start={
+            hostCourts && readyToPlay(timing.match) && !board.byMatch[timing.match.id]
+              ? {
+                  problem: (court) => placeProblem(board, timing.match, court, words),
+                  onStart: (value) => {
+                    hostCourts.start(timing.match.id, value)
+                    setTiming(null)
+                    glowPlaced(value.court, timing.match.id)
+                  },
+                }
+              : null
+          }
           onClose={() => setTiming(null)}
           onSave={(value) => {
             onTime(timing.match.id, value)
             setTiming(null)
+          }}
+        />
+      )}
+
+      {dock && canDrag && <CourtDock courts={courts} board={board} />}
+      {sheet && hostCourts && courts.includes(sheet) && (
+        <CourtSheet
+          court={sheet}
+          t={t}
+          board={board}
+          ready={[...places.keys()]
+            .map((id) => board.all.get(id))
+            .filter((m) => readyToPlay(m) && !board.byMatch[m.id])
+            .map((m, i) => ({ m, i }))}
+          places={places}
+          words={words}
+          now={now}
+          onPlace={place}
+          onMove={place}
+          onOff={(id) => {
+            hostCourts.off(id)
+            setSheet(null)
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {editingCourts && hostCourts && (
+        <CourtsEditor
+          t={t}
+          board={board}
+          onClose={() => setEditingCourts(false)}
+          onSave={(rows) => {
+            hostCourts.editCourts(rows)
+            setEditingCourts(false)
+            if (rows.length) setCourtsHidden(false) // show the courts that were just added
           }}
         />
       )}
@@ -385,6 +533,39 @@ function showAndGlow(el, { always = false } = {}) {
   glowTimer = setTimeout(() => el.classList.remove('glow'), 2200)
 }
 let glowTimer = 0
+
+// A court's tile in the Courts panel (null while the panel is hidden)
+const courtTile = (court) => court && document.querySelector(`.courts-card [data-court="${CSS.escape(court)}"]`)
+
+// Enough of the Courts panel's courts on screen to drop a match on (not hidden, not scrolled away)
+function courtsInView() {
+  const grid = document.querySelector('.courts-card .courts-grid')
+  if (!grid) return false
+  const r = grid.getBoundingClientRect()
+  return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= Math.min(120, r.height)
+}
+
+// After a match goes on a court: light up the court if it's on screen, else the match itself,
+// without scrolling away from where the host is working
+function glowPlaced(court, matchId) {
+  setTimeout(() => {
+    const tile = courtTile(court)
+    const r = tile?.getBoundingClientRect()
+    const seen = r && r.bottom > 0 && r.top < innerHeight
+    const el = seen ? tile : document.querySelector(`[data-match="${matchId}"]`)
+    if (el) showAndGlow(el)
+  }, 0)
+}
+
+// A court seen from above, for the Add courts button
+function CourtIcon() {
+  return (
+    <svg className="download-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="4" y="3" width="16" height="18" rx="1.5" />
+      <path d="M4 12h16M8 3v18M16 3v18M8 7.5h8M8 16.5h8M12 7.5v9" />
+    </svg>
+  )
+}
 
 function DownloadIcon() {
   return (

@@ -6,7 +6,9 @@ import { BYE } from '../lib/bracket'
 // value: { time: "HH:MM" | null, court: name | null }. courts: the tournament's courts (may be empty).
 // onSave({ time, court }): '' for either one removes it.
 // where: e.g. "Quarterfinals" or "Group A · Round 2", shown under the players.
-export default function TimeEditor({ match, value, courts = [], where, onSave, onClose }) {
+// start (optional, a match ready to play): { problem(court), onStart({ time, court }) } to put it
+// on the chosen court now (saving the time too).
+export default function TimeEditor({ match, value, courts = [], where, start, onSave, onClose }) {
   const [time, setTime] = useState(value?.time || '')
   const [court, setCourt] = useState(value?.court || '')
   const name = (p) => (p && p !== BYE ? p : 'TBD')
@@ -47,6 +49,19 @@ export default function TimeEditor({ match, value, courts = [], where, onSave, o
           </label>
         )}
       </div>
+      {hasCourts && start && (
+        <div className="start-now">
+          <button
+            className="start-court"
+            disabled={!court || !!start.problem(court)}
+            onClick={() => start.onStart({ time, court })}
+          >
+            <i aria-hidden="true" />
+            {court ? `Start now on ${court}` : 'Start now on a court'}
+          </button>
+          <span className="muted">{!court ? 'Pick a court first' : start.problem(court) || 'Shows it as live to everyone'}</span>
+        </div>
+      )}
       {isSet && (
         <button className="text-button remove-time" onClick={() => onSave({ time: '', court: '' })}>
           {hasCourts ? 'Clear time & court' : 'Remove time'}
