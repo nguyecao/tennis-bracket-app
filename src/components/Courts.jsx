@@ -303,38 +303,64 @@ export function CourtsEditor({ t, board, onSave, onClose }) {
   const save = () => (problem ? setTried(true) : onSave(rows))
   const lower = rows.map((r) => r.name.trim().toLowerCase())
   const removedLive = (t.courts || []).filter((c) => board.byCourt.has(c) && !rows.some((r) => r.from === c))
+  // Removing a court with a match on it is checked first, right in its row
+  const [confirming, setConfirming] = useState(null) // the row's key
+  const remove = (r) => {
+    setConfirming(null)
+    setRows((rs) => rs.filter((x) => x.key !== r.key))
+  }
 
   return (
     <Modal title="Courts" confirmLabel="Save" onConfirm={save} onClose={onClose} className="courts-editor">
       <p className="muted">Rename courts or add more. Matches stay on their court when it's renamed.</p>
       {rows.length > 0 && (
         <ol className="court-list" ref={list}>
-          {rows.map((r, i) => (
-            <li key={r.key}>
-              <input
-                value={r.name}
-                maxLength={MAX_COURT_NAME}
-                aria-label={`Court ${i + 1} name`}
-                placeholder={`Court ${i + 1}`}
-                className={tried && (!r.name.trim() || lower.indexOf(r.name.trim().toLowerCase()) !== i) ? 'dupe' : ''}
-                onChange={(e) => setRows(rows.map((x) => (x.key === r.key ? { ...x, name: e.target.value } : x)))}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter') return
-                  e.preventDefault()
-                  if (i === rows.length - 1 && rows.length < MAX_COURTS) add()
-                  else list.current?.querySelectorAll('input')[i + 1]?.focus()
-                }}
-              />
-              <button
-                className="court-remove"
-                aria-label={`Remove ${r.name.trim() || `court ${i + 1}`}`}
-                title="Remove"
-                onClick={() => setRows(rows.filter((x) => x.key !== r.key))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
+          {rows.map((r, i) => {
+            const live = r.from != null && board.byCourt.get(r.from)?.match
+            if (confirming === r.key && live)
+              return (
+                <li key={r.key} className="court-confirm" role="alert">
+                  <p>
+                    <strong>{r.from}</strong> has a match on right now ({shortName(live.a)} vs {shortName(live.b)}).
+                    Removing it takes the match off.
+                  </p>
+                  <span className="court-confirm-actions">
+                    <button autoFocus onClick={() => setConfirming(null)}>
+                      Keep court
+                    </button>
+                    <button className="danger" onClick={() => remove(r)}>
+                      Remove
+                    </button>
+                  </span>
+                </li>
+              )
+            return (
+              <li key={r.key}>
+                <input
+                  value={r.name}
+                  maxLength={MAX_COURT_NAME}
+                  aria-label={`Court ${i + 1} name`}
+                  placeholder={`Court ${i + 1}`}
+                  className={tried && (!r.name.trim() || lower.indexOf(r.name.trim().toLowerCase()) !== i) ? 'dupe' : ''}
+                  onChange={(e) => setRows(rows.map((x) => (x.key === r.key ? { ...x, name: e.target.value } : x)))}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return
+                    e.preventDefault()
+                    if (i === rows.length - 1 && rows.length < MAX_COURTS) add()
+                    else list.current?.querySelectorAll('input')[i + 1]?.focus()
+                  }}
+                />
+                <button
+                  className="court-remove"
+                  aria-label={`Remove ${r.name.trim() || `court ${i + 1}`}`}
+                  title={live ? 'Remove (it has a match on right now)' : 'Remove'}
+                  onClick={() => (live ? setConfirming(r.key) : remove(r))}
+                >
+                  ×
+                </button>
+              </li>
+            )
+          })}
         </ol>
       )}
       {rows.length < MAX_COURTS && (
@@ -343,9 +369,10 @@ export function CourtsEditor({ t, board, onSave, onClose }) {
         </button>
       )}
       {removedLive.length > 0 && (
+        // a reminder until Save: Cancel still keeps them
         <p className="court-warn">
-          {removedLive.join(', ')} {removedLive.length > 1 ? 'have matches' : 'has a match'} on right now.
-          Removing {removedLive.length > 1 ? 'them' : 'it'} takes the match off.
+          When you save, the {removedLive.length > 1 ? 'matches' : 'match'} on {removedLive.join(', ')} {removedLive.length > 1 ? 'come' : 'comes'} off.
+          Cancel to keep {removedLive.length > 1 ? 'them' : 'it'}.
         </p>
       )}
       {tried && problem && (

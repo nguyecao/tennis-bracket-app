@@ -557,12 +557,14 @@ function glowPlaced(court, matchId) {
   }, 0)
 }
 
-// A court seen from above, for the Add courts button
+// A court seen from above, for the Add courts button: thin lines so it reads as a court,
+// with the net drawn a little heavier and wider than the court
 function CourtIcon() {
   return (
-    <svg className="download-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="4" y="3" width="16" height="18" rx="1.5" />
-      <path d="M4 12h16M8 3v18M16 3v18M8 7.5h8M8 16.5h8M12 7.5v9" />
+    <svg className="download-icon court-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="6" y="2.5" width="12" height="19" rx="0.5" />
+      <path d="M6 7.5h12M6 16.5h12M12 7.5v9" />
+      <path className="court-icon-net" d="M3.5 12h17" />
     </svg>
   )
 }

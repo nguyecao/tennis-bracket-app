@@ -2582,3 +2582,20 @@ body.court-dragging, body.court-dragging * { cursor: grabbing !important; user-s
 [data-theme='dark'] :is(input:not([type='checkbox']):not([type='radio']), textarea, select, .name-editor, .court-remove) { background-color: #111a15; }
 [data-theme='dark'] .qr { background: #fff; padding: 4px; border-radius: 6px; }
 [data-theme='dark'] .ct-empty > span { background: #e6dcc6; color: #13261c; }
+/* Removing a court with a match on it: the row asks first */
+.court-list li.court-confirm {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid var(--danger);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 7%, var(--card));
+}
+.court-confirm p { margin: 0 !important; font-size: 0.9rem; line-height: 1.35; color: var(--ink); }
+.court-confirm-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.court-confirm-actions button { padding: 0.3rem 0.85rem; font-size: 0.85rem; }
+.court-confirm-actions button:not(.danger) { border-color: var(--rule-2); color: var(--ink); }
+[data-theme='dark'] button.danger { color: #13261c; } /* dark text: the light coral is too pale for white */
+.court-icon { width: 1.3rem; height: 1.3rem; stroke-width: 1.3; stroke-linecap: butt; }
+.court-icon .court-icon-net { stroke-width: 2.2; stroke-linecap: round; }
