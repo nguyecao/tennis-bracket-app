@@ -6,9 +6,14 @@ import ThemePicker from './ThemePicker'
 export default function Header({ theme, onThemeChange, hostTheme, children }) {
   return (
     <header>
-      {/* The double i's (a play on the double n's and a tennis net) take the theme's highlight color */}
-      <h1>
-        {theme.emoji} TENN<span className="logo-ii">ii</span>S
+      {/* The logo: TENNiiS, the double i's in italics and the theme's accent color, ".NET" below */}
+      <h1 aria-label="TENNiiS.net">
+        <span>
+          TENN<span className="logo-ii">ii</span>S
+        </span>
+        <span className="logo-net" aria-hidden="true">
+          .NET
+        </span>
       </h1>
       {/* Buttons + theme move as one group, so they wrap below the title together */}
       <div className="controls">

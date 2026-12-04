@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 // Color themes. Colors live in App.css under [data-theme='...'].
 // defaultName: what an unnamed tournament is called on this theme.
 export const THEMES = [
-  { id: 'classic', name: 'Classic', emoji: '🎾', defaultName: 'Tennis Tournament' },
+  { id: 'default', name: 'Default', emoji: '🎾', defaultName: 'Tennis Tournament' }, // the Clubhouse look
+  { id: 'dark', name: 'Dark', emoji: '🌙', defaultName: 'Tennis Tournament' }, // the Clubhouse look at night
   { id: 'wimbledon', name: 'Strawberry', emoji: '🍓', defaultName: 'Tennis Tournament' }, // strawberries & cream
   { id: 'australian-open', name: 'Kangaroo', emoji: '🦘', defaultName: 'Tennis Tournament' },
   { id: 'us-open', name: 'Liberty', emoji: '🗽', defaultName: 'Tennis Tournament' }, // New York
@@ -11,6 +12,7 @@ export const THEMES = [
 ]
 
 const KEY = 'tennis-bracket-theme'
+// 'classic' (the old default) and anything unknown open as the Default theme
 export const findTheme = (id) => THEMES.find((t) => t.id === id) || THEMES[0]
 
 function saved() {
