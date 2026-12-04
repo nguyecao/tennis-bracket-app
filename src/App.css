@@ -54,6 +54,8 @@
   --ui-scheme: light; /* the browser's own controls (checkboxes, scrollbars) */
   --rail: #fffcf4; /* behind the tabs */
   --rail-border: #e6dcc6;
+  --cheer: #1b4332; /* the Cheer button: dark, so the yellow and orange emoji pop */
+  --cheer-ring: transparent; /* a ring where the button needs to stand apart from the page */
   --shadow: 0 1px 0 rgba(27, 67, 50, 0.04), 0 10px 26px -16px rgba(27, 67, 50, 0.35);
 }
 /* The four tournament themes: their own page color, white cards */
@@ -84,6 +86,8 @@
 [data-theme='wimbledon'] {
   /* Strawberry: Wimbledon's green and purple, grass courts.
      Official: green Pantone 349 C (#046A38), purple Pantone 268 C (#582C83). */
+  --cheer: #582c83;
+  --cheer-ring: #c99afc;
   --surround: #03552d;
   --card: #fffdf8; /* strawberries and cream */
   --ink: #1c1b22;
@@ -107,6 +111,8 @@
 }
 [data-theme='australian-open'] {
   /* Kangaroo: Melbourne blues, blue hard courts */
+  --cheer: #0d3f80;
+  --cheer-ring: #5ad1f5;
   --surround: #0a2f6b;
   --ink: #0e1a2b;
   --stripe: #5ad1f5;
@@ -128,6 +134,8 @@
 }
 [data-theme='us-open'] {
   /* Liberty: New York blue and yellow, blue courts in a green surround */
+  --cheer: #0f2650; /* not the yellow buttons: yellow emoji on yellow disappear */
+  --cheer-ring: #ffd23f;
   --surround: #16336b;
   --ink: #14213d;
   --stripe: #ffd23f;
@@ -149,6 +157,8 @@
 }
 [data-theme='roland-garros'] {
   /* Vino: brick and green, red clay courts */
+  --cheer: #1a4d36; /* green: on the clay fill the yellow emoji faded */
+  --cheer-ring: #fffaf3;
   --surround: #8c3a1a;
   --card: #fffaf3;
   --rule: #ecdccd;
@@ -177,6 +187,8 @@
 }
 [data-theme='dark'] {
   /* Dark: the Default look at night: deep green-black, cream text, clay touches */
+  --cheer: #24483a; /* not the cream buttons: yellow emoji on cream barely show */
+  --cheer-ring: rgba(230, 220, 198, 0.45);
   --surround: #0f1813;
   --on-page: #e6dcc6;
   --page-tint: rgba(230, 220, 198, 0.08);
@@ -1502,12 +1514,12 @@ body:has(.cheer-fab) .app { padding-bottom: 7rem; } /* so the button never hides
   border: 0;
   border-radius: 50%;
   font-size: 1.6rem;
-  background: var(--btn);
-  color: var(--on-btn);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  background: var(--cheer);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--cheer-ring), 0 6px 18px rgba(0, 0, 0, 0.3);
   transition: background-color 0.2s, opacity 0.2s;
 }
-.cheer-btn.open { background: var(--card); color: #333; font-size: 1.3rem; }
+.cheer-btn.open { background: var(--card); color: var(--ink); font-size: 1.3rem; }
 /* Refilling: a ring fills around the button; dimmed while there are no cheers left */
 .cheer-btn.refilling::before {
   content: '';
@@ -1525,7 +1537,7 @@ body:has(.cheer-fab) .app { padding-bottom: 7rem; } /* so the button never hides
   padding: 0.35rem;
   border-radius: 1.8rem;
   background: var(--card);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 0 0 1px var(--cheer-ring), 0 8px 24px rgba(0, 0, 0, 0.3);
   transform-origin: 90% 100%;
   animation: tray-in 0.18s ease-out;
 }
