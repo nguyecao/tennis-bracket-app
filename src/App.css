@@ -188,6 +188,8 @@
 [data-theme='dark'] {
   /* Dark: the Default look at night: deep green-black, cream text, clay touches */
   --cheer: #24483a; /* not the cream buttons: yellow emoji on cream barely show */
+  --pill: #24483a; /* the room pill: lifted off the near-black page */
+  --pill-ink: #ece3cf;
   --cheer-ring: rgba(230, 220, 198, 0.45);
   --surround: #0f1813;
   --on-page: #e6dcc6;
@@ -230,6 +232,108 @@
   --rail: #17221c;
   --rail-border: #2b3a31;
   --shadow: 0 0 0 1px #223029, 0 12px 28px -18px rgba(0, 0, 0, 0.8);
+}
+
+/* Forest, Timber and Ocean: the Clubhouse look on a dark page, with soft parchment cards so
+   nothing glares. Green match boxes and green hard courts, as on Default. */
+[data-theme='forest'],
+[data-theme='timber'],
+[data-theme='ocean'] {
+  --on-page: #ece3cf;
+  --page-tint: rgba(236, 227, 207, 0.1);
+  --scheme: dark;
+  --divider: rgba(236, 227, 207, 0.28);
+  --muted-on-court: rgba(236, 227, 207, 0.55);
+  --rail-border: transparent;
+  --court: #1b4332;
+  --court-dark: #12301f;
+  --on-ball: #1b4332;
+  --path: #1b4332;
+  --danger: #a83a24;
+  --live: #a83e24;
+  --surface: #5f8f6e;
+  --surface-in: #46775c;
+  --surface-pattern: none;
+  --tag: #1b4332;
+  --shadow: 0 12px 28px -18px rgba(0, 0, 0, 0.6);
+  /* the room pill ("Room ABC123 · Live"): parchment like the cards, so it shows on the dark page */
+  --pill: var(--card);
+  --pill-ink: var(--ink);
+}
+[data-theme='forest'] {
+  /* Forest: deep green page, parchment cards, gold buttons */
+  --surround: #1d3529;
+  --card: #eee6d3;
+  --rule: #d9ccb0;
+  --rule-2: #c7b897;
+  --tint: #e5dbc5;
+  --tint-2: #e9e0cb;
+  --ink: #1f2b24;
+  --muted: #5f5a47;
+  --muted-2: #8a826a;
+  --stripe: #b4562d;
+  --line: #eee6d3;
+  --ball: #eee6d3;
+  --bracket-line: #c7b897;
+  --accent: #9a431d;
+  --btn: #c9a45a;
+  --on-btn: #1a2a20;
+  --rail: #12291e;
+  --current-round: rgba(27, 67, 50, 0.07);
+  --follow: #c48a2c;
+  --logo-ii: #e0855a;
+  --cheer: #12291e;
+  --cheer-ring: #c9a45a;
+}
+[data-theme='timber'] {
+  /* Timber: dark walnut page, parchment cards, cream buttons */
+  --surround: #3a2a1f;
+  --card: #eee5d2;
+  --rule: #dacbb0;
+  --rule-2: #c8b796;
+  --tint: #e5dac4;
+  --tint-2: #e9dfcb;
+  --ink: #2a2019;
+  --muted: #66594a;
+  --muted-2: #8f816d;
+  --stripe: #1b4332;
+  --line: #eee5d2;
+  --ball: #eee5d2;
+  --bracket-line: #c8b796;
+  --accent: #9a431d;
+  --btn: #e8dcc2;
+  --on-btn: #2e2118;
+  --rail: #2a1d15;
+  --current-round: rgba(58, 42, 31, 0.07);
+  --follow: #d39a3a;
+  --logo-ii: #d9874f;
+  --cheer: #1b4332;
+  --cheer-ring: #e8dcc2;
+}
+[data-theme='ocean'] {
+  /* Ocean: dark navy page, ivory cards, gold buttons */
+  --surround: #1c2838;
+  --card: #ede6d6;
+  --rule: #d6cdb8;
+  --rule-2: #c3b89f;
+  --tint: #e3dbc8;
+  --tint-2: #e8e0ce;
+  --ink: #1d2430;
+  --muted: #5d5a50;
+  --muted-2: #8a8573;
+  --stripe: #c9a45a;
+  --line: #ede6d6;
+  --ball: #ede6d6;
+  --bracket-line: #c3b89f;
+  --accent: #9a431d;
+  --btn: #c9a45a;
+  --on-btn: #18202c;
+  --rail: #141e2b;
+  --current-round: rgba(28, 40, 56, 0.06);
+  --follow: #d39a3a;
+  --logo-ii: #d9a45a;
+  --cheer: #1b4332;
+  --cheer-ring: #c9a45a;
 }
 
 :root {
@@ -294,9 +398,32 @@ h1 {
 }
 .logo-net::before, .logo-net::after { content: ''; flex: 1; height: 1.5px; background: currentColor; }
 
-.controls { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
-/* On wider screens the action buttons and theme button flow together in .controls */
-.actions { display: contents; }
+/* The action buttons: their own row below the header's rule, above the tournament title,
+   left-aligned (wrapping onto more rows on narrow screens) */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: -0.4rem 0 1.4rem; }
+.actions:empty { display: none; } /* e.g. the setup page: no extra space under the header */
+.action-group { display: flex; flex-wrap: wrap; align-items: center; gap: inherit; min-width: 0; }
+/* Medium screens: the short labels ("Stop", "Clear", "New"), so the buttons fit on one row */
+@media (max-width: 940px) {
+  .actions .wide-only { display: none; }
+}
+.pill-eye { display: none; width: 1.05em; height: 1.05em; margin-left: 0.25em; vertical-align: -0.17em; fill: none; stroke: currentColor; stroke-width: 2.2; }
+/* Phones: the room pill shows an eye for "watching". On the narrowest screens the buttons flow
+   freely (two even rows rather than a lone button), and "Copy link" is just "Copy". */
+/* Text for screen readers only */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.pill-watch-sr { display: none; }
+@media (max-width: 600px) {
+  .pill-watch { display: none; }
+  .pill-watch-sr { display: inline; } /* the eye says "watching" on screen; this says it aloud */
+  .pill-eye { display: inline-block; }
+}
+@media (max-width: 440px) {
+  .action-group { display: contents; }
+}
+@media (max-width: 400px) {
+  .copy-link-word { display: none; }
+}
 
 button {
   font: inherit;
@@ -545,8 +672,8 @@ textarea {
 .pill {
   padding: 0.45rem 0.9rem;
   border-radius: 999px;
-  background: var(--court-dark);
-  color: var(--line);
+  background: var(--pill, var(--court-dark));
+  color: var(--pill-ink, var(--line));
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -568,7 +695,7 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   .pill.live::before { animation: none; }
 }
-.pill.offline { background: var(--danger); }
+.pill.offline { background: var(--danger); color: #fff; }
 
 .notice { color: var(--on-page); text-align: center; font-size: 1.1rem; margin-top: 3rem; }
 
@@ -717,12 +844,11 @@ button.resume {
       max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
 
-  /* Header: title + theme on the first row, actions in one compact row below */
+  /* Header: logo + theme in one row; the action buttons compact, in their row below */
   header { gap: 0.75rem; margin-bottom: 1rem; padding-bottom: 0.75rem; }
   h1 { font-size: 1.35rem; }
-  .controls { display: contents; } /* let title, theme and actions arrange individually */
-  .actions { display: flex; flex-wrap: wrap; align-items: center; order: 3; width: 100%; gap: 0.35rem; }
-  header button { padding: 0.4rem 0.7rem; font-size: 0.85rem; }
+  .actions { gap: 0.35rem; margin: -0.2rem 0 1rem; }
+  header button, .actions button { padding: 0.4rem 0.7rem; font-size: 0.85rem; }
   .pill { font-size: 0.8rem; padding: 0.4rem 0.75rem; }
   .wide-only { display: none; }
   .dropdown-label { display: none; }
@@ -2395,8 +2521,8 @@ button.ct:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 .ct-side { position: absolute; left: 6%; right: 6%; display: flex; justify-content: center; }
-.ct-side.a { top: 25%; transform: translateY(-50%); }
-.ct-side.b { bottom: 25%; transform: translateY(50%); }
+.ct-side.a { top: 13%; transform: translateY(-50%); } /* near the baselines, so the ball has room to rally */
+.ct-side.b { bottom: 13%; transform: translateY(50%); }
 .ct-side > span {
   position: relative;
   z-index: 2;
@@ -2599,3 +2725,72 @@ body.court-dragging, body.court-dragging * { cursor: grabbing !important; user-s
 [data-theme='dark'] button.danger { color: #13261c; } /* dark text: the light coral is too pale for white */
 .court-icon { width: 1.3rem; height: 1.3rem; stroke-width: 1.3; stroke-linecap: butt; }
 .court-icon .court-icon-net { stroke-width: 2.2; stroke-linecap: round; }
+
+/* A rally on each court with a match on: the ball crosses the net, bounces past it and is hit
+   back, seen from above. .ct-rally moves along the ground (the shadow stays on the ground);
+   the ball rises off it and comes back down to bounce, growing a little at the top of its arc.
+   The ball is the same optic yellow in every theme. */
+.ct-rally {
+  position: absolute;
+  z-index: 1; /* under the players' name tags */
+  width: 0;
+  height: 0;
+  animation: rally-ground 2.6s linear infinite;
+  animation-delay: var(--rally-delay, 0s);
+}
+.ct-ball, .ct-shadow { position: absolute; border-radius: 50%; }
+.ct-ball {
+  width: 0.5rem;
+  height: 0.5rem;
+  left: -0.25rem;
+  top: -0.25rem;
+  background: radial-gradient(circle at 35% 30%, #f3ffa6 0 18%, #d9f531 45%, #b5cf1f 100%);
+  box-shadow: 0 0 0 0.5px rgba(80, 95, 10, 0.35);
+  animation: rally-height 2.6s infinite;
+  animation-delay: var(--rally-delay, 0s);
+}
+.ct-shadow {
+  width: 0.5rem;
+  height: 0.3rem;
+  left: -0.25rem;
+  top: -0.1rem;
+  background: rgba(0, 0, 0, 0.45);
+  filter: blur(0.5px);
+  animation: rally-shadow 2.6s infinite;
+  animation-delay: var(--rally-delay, 0s);
+}
+/* Along the ground: from just in front of the top player to just in front of the bottom one,
+   a little cross-court, and back */
+@keyframes rally-ground {
+  0%, 100% { top: 26%; left: 43%; }
+  50% { top: 79%; left: 58%; }
+}
+/* Height: hit, up over the net, down to bounce deep on the far side, up to be hit back */
+@keyframes rally-height {
+  /* the light is up and to the right, so the higher the ball, the further it sits up and to
+     the left of its shadow; at the bounce they meet and the ball squashes for a moment */
+  0% { transform: translate(-2px, -6px) scale(1); animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1); }
+  14% { transform: translate(-7px, -21px) scale(1.3); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4); }
+  37% { transform: translate(0, 0) scale(1); animation-timing-function: linear; }
+  38.5% { transform: translate(0, 0) scale(1.25, 0.75); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  50% { transform: translate(-2px, -6px) scale(1); animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1); }
+  64% { transform: translate(-7px, -21px) scale(1.3); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4); }
+  87% { transform: translate(0, 0) scale(1); animation-timing-function: linear; }
+  88.5% { transform: translate(0, 0) scale(1.25, 0.75); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  100% { transform: translate(-2px, -6px) scale(1); }
+}
+/* The shadow: sharp and dark at the bounce, smaller and fainter when the ball is high */
+@keyframes rally-shadow {
+  0%, 50%, 100% { transform: scale(0.85); opacity: 0.8; }
+  14%, 64% { transform: scale(0.6); opacity: 0.45; animation-timing-function: ease-in; }
+  38%, 88% { transform: scale(1.05); opacity: 1; animation-timing-function: ease-out; }
+}
+@media (max-width: 600px) {
+  .ct-ball, .ct-shadow { width: 0.42rem; left: -0.21rem; }
+  .ct-ball { height: 0.42rem; top: -0.21rem; }
+}
+/* Reduced motion: the ball rests at the net instead of rallying */
+@media (prefers-reduced-motion: reduce) {
+  .ct-rally, .ct-ball, .ct-shadow { animation: none; }
+  .ct-rally { top: 58%; left: 54%; }
+}

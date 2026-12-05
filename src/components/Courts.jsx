@@ -112,6 +112,14 @@ function Court({ court, on, where, planned, plannedWhere, followed, seedFor, now
         <span className="l l-service" />
         <span className="l l-center" />
         <span className="net" />
+        {m && (
+          // A rally: the ball crosses the net and bounces on each side. Each court starts at
+          // its own point in the rally, so the courts don't all move in step.
+          <span className="ct-rally" style={{ '--rally-delay': `${-rallyOffset(court)}ms` }}>
+            <span className="ct-shadow" />
+            <span className="ct-ball" />
+          </span>
+        )}
         {m ? (
           [m.a, m.b].map((p, k) => (
             <span key={k} className={`ct-side ${k ? 'b' : 'a'}${followed.has(p) ? ' starred' : ''}`}>
@@ -152,6 +160,14 @@ function Court({ court, on, where, planned, plannedWhere, followed, seedFor, now
       </span>
     </Tag>
   )
+}
+
+// Where in the rally (ms into its 2.6 s loop) a court's ball starts, from the court's name
+const RALLY_MS = 2600
+function rallyOffset(court) {
+  let h = 0
+  for (const ch of court) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return h % RALLY_MS
 }
 
 // The courts panel is open or hidden, remembered on this device

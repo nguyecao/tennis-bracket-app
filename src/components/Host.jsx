@@ -113,7 +113,9 @@ export default function Host({ startAtHome = false }) {
   return (
     <div className={`app${showBracket && undoPlacement === 'float' ? ' has-undo-float' : ''}`}>
       <Header theme={theme} onThemeChange={setTheme}>
+        {/* Two groups that wrap as units where they can: the live room, then the tournament */}
         {!home && (
+          <div className="action-group">
           <LiveControls
             room={state.room}
             lastRoom={state.lastRoom}
@@ -124,9 +126,10 @@ export default function Host({ startAtHome = false }) {
             scoring={scoringId}
             onCheersChange={(cheers) => update({ cheers })}
           />
+          </div>
         )}
         {showBracket && (
-          <>
+          <div className="action-group">
             {undoPlacement === 'top' && <UndoRedo history={history} />}
             <button
               onClick={() =>
@@ -151,7 +154,7 @@ export default function Host({ startAtHome = false }) {
             >
               New<span className="wide-only"> tournament</span>
             </button>
-          </>
+          </div>
         )}
       </Header>
 

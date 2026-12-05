@@ -5,6 +5,9 @@ import { useEffect, useState } from 'react'
 export const THEMES = [
   { id: 'default', name: 'Default', emoji: '🎾', defaultName: 'Tennis Tournament' }, // the Clubhouse look
   { id: 'dark', name: 'Dark', emoji: '🌙', defaultName: 'Tennis Tournament' }, // the Clubhouse look at night
+  { id: 'forest', name: 'Forest', emoji: '🌲', defaultName: 'Tennis Tournament' }, // deep green, parchment and gold
+  { id: 'timber', name: 'Timber', emoji: '🪵', defaultName: 'Tennis Tournament' }, // walnut brown and parchment
+  { id: 'ocean', name: 'Ocean', emoji: '🌊', defaultName: 'Tennis Tournament' }, // navy, ivory and gold
   { id: 'wimbledon', name: 'Strawberry', emoji: '🍓', defaultName: 'Tennis Tournament' }, // strawberries & cream
   { id: 'australian-open', name: 'Kangaroo', emoji: '🦘', defaultName: 'Tennis Tournament' },
   { id: 'us-open', name: 'Liberty', emoji: '🗽', defaultName: 'Tennis Tournament' }, // New York

@@ -70,23 +70,39 @@ export default function LiveControls({ room, lastRoom = null, tournament, theme,
 
   return (
     <>
-      <span className={`pill ${status}`}>
-        Room {room} ·{' '}
+      <span className={`pill ${status}`} title={`Room ${room}`}>
+        <span className="wide-only">Room </span>
+        {room} ·{' '}
         {status === 'live' ? (
-          `${viewers} watching`
+          // phones: an eye stands in for "watching", so the buttons fit on fewer rows
+          <span>
+            {viewers}
+            <span className="pill-watch"> watching</span>
+            <span className="sr-only pill-watch-sr"> watching</span>
+            <EyeIcon />
+          </span>
         ) : (
           // Waiting states gently fade in and out
           <span className="loading">{status === 'elsewhere' ? 'live in another tab' : 'Connecting…'}</span>
         )}
       </span>
-      <button onClick={copyLink}>{copied ? 'Copied!' : 'Copy link'}</button>
-      <button onClick={() => onRoomChange(null)}>
+      <button onClick={copyLink}>
+        {copied ? (
+          'Copied!'
+        ) : (
+          <>
+            Copy<span className="copy-link-word"> link</span>
+          </>
+        )}
+      </button>
+      <button onClick={() => onRoomChange(null)} title="Stop sharing: viewers are disconnected">
         Stop<span className="wide-only"> sharing</span>
       </button>
       <button
         className={`cheers-toggle${cheers ? '' : ' off'}`}
         role="switch"
         aria-checked={cheers}
+        aria-label="Cheers" // the word is hidden on narrower screens, leaving only the emoji
         title={cheers ? 'Viewers can send cheers. Click to turn off.' : 'Cheers are off. Click to turn on.'}
         onClick={() => onCheersChange(!cheers)}
       >
@@ -214,6 +230,16 @@ function ShuffleIcon() {
   return (
     <svg className="shuffle-icon" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+    </svg>
+  )
+}
+
+// An eye, for the number watching (phones)
+function EyeIcon() {
+  return (
+    <svg className="pill-eye" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
     </svg>
   )
 }
