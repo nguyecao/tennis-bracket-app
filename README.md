@@ -79,6 +79,8 @@ src/
     TimeEditor.jsx        host's box for setting a match's time and court
     QrShare.jsx           QR code card + enlarged view
     Modal.jsx             confirmation dialogs
+    Logo.jsx              the TENNiiS.net logo (header and footer)
+    Footer.jsx            site footer: logo, link columns (placeholders marked "Soon"), small print
     MatchAlerts.jsx       alerts when a ★ player's match finishes or goes on court
     Courts.jsx            Courts panel, a court's menu, the court editor, dragging matches onto courts
     Celebration.jsx       confetti + champion card when a final is decided

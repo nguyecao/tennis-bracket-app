@@ -378,7 +378,7 @@ header::after {
 }
 
 /* The logo: TENNiiS in a serif, the "ii" in italics, ".NET" set between two rules below */
-h1 {
+.logo {
   display: inline-flex;
   flex-direction: column;
   margin: 0 auto 0 0;
@@ -2793,4 +2793,71 @@ body.court-dragging, body.court-dragging * { cursor: grabbing !important; user-s
 @media (prefers-reduced-motion: reduce) {
   .ct-rally, .ct-ball, .ct-shadow { animation: none; }
   .ct-rally { top: 58%; left: 54%; }
+}
+
+/* ---------- Footer ---------- */
+/* Mirrors the header: a fine double rule, the logo, then the links in columns */
+.site-footer {
+  position: relative;
+  margin-top: 3rem;
+  padding-top: 1.75rem;
+  color: var(--on-page);
+}
+.site-footer::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  border-top: 1px solid var(--on-page);
+  border-bottom: 1.5px solid var(--on-page);
+}
+.footer-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2rem 3rem; }
+.footer-brand { max-width: 22rem; }
+.footer-logo { display: inline-flex; font-size: 1.6rem; }
+.footer-brand p { margin: 0.9rem 0 0; font-size: 0.9rem; line-height: 1.5; opacity: 0.8; }
+.footer-columns { display: flex; flex-wrap: wrap; gap: 1.5rem 3.5rem; }
+.footer-col h2 {
+  margin: 0 0 0.7rem;
+  font: 700 0.72rem/1 Inter, system-ui, sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+/* the accent is tuned for cards; on dark pages the logo's color reads better */
+[data-theme='dark'] .footer-col h2, [data-theme='forest'] .footer-col h2, [data-theme='timber'] .footer-col h2,
+[data-theme='ocean'] .footer-col h2, [data-theme='wimbledon'] .footer-col h2, [data-theme='australian-open'] .footer-col h2,
+[data-theme='us-open'] .footer-col h2, [data-theme='roland-garros'] .footer-col h2 { color: var(--logo-ii); }
+.footer-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; font-size: 0.9rem; }
+.site-footer a { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
+.site-footer a:hover, .site-footer a:focus-visible { border-bottom-color: currentColor; }
+.footer-soon { opacity: 0.7; }
+.footer-soon small {
+  margin-left: 0.3rem;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 0.1em;
+}
+.footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--on-page) 20%, transparent);
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+.footer-legal { display: flex; gap: 1.25rem; }
+@media (max-width: 600px) {
+  .site-footer { margin-top: 2rem; padding-top: 1.4rem; }
+  .footer-logo { font-size: 1.35rem; }
+  .footer-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; width: 100%; }
 }

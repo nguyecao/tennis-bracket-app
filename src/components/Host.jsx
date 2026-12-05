@@ -7,6 +7,7 @@ import { withSchedule } from '../lib/courts'
 import { withOnCourt, withOffCourt, withCourtList } from '../lib/onCourt'
 import { useHistory, useUndoKeys } from '../lib/history'
 import Header from './Header'
+import Footer from './Footer'
 import Modal from './Modal'
 import LiveControls from './LiveControls'
 import Setup from './Setup'
@@ -208,6 +209,7 @@ export default function Host({ startAtHome = false }) {
           <p>{confirm.message}</p>
         </Modal>
       )}
+      <Footer />
     </div>
   )
 }

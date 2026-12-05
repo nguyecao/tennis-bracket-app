@@ -3,6 +3,7 @@ import { useViewer } from '../lib/live'
 import { useTheme, findTheme } from '../lib/theme'
 import { savedRoom } from '../lib/storage'
 import Header from './Header'
+import Footer from './Footer'
 import Tournament from './Tournament'
 import { CheerButton, CheerLayer, CheerNotice } from './Cheers'
 import { trayFor } from '../lib/cheers'
@@ -116,6 +117,7 @@ export default function Viewer({ code, onLeave, onHost }) {
           </p>
         </div>
       )}
+      <Footer />
     </div>
   )
 }
