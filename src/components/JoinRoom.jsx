@@ -5,9 +5,12 @@ import { cleanCode } from '../lib/live'
 export default function JoinRoom() {
   const [code, setCode] = useState('')
 
+  // Join to watch, or (the TV button) open the room's TV view on this screen
   function join(e) {
     e.preventDefault()
-    if (code.length === 6) location.hash = `room=${code}`
+    if (code.length !== 6) return
+    const tv = e.nativeEvent.submitter?.value === 'tv'
+    location.hash = tv ? `room=${code}&tv=1` : `room=${code}`
   }
 
   // When the code box and Join button drop below the message, center everything
@@ -39,6 +42,9 @@ export default function JoinRoom() {
           onChange={(e) => setCode(cleanCode(e.target.value))}
         />
         <button disabled={code.length !== 6}>Join</button>
+        <button value="tv" disabled={code.length !== 6} title="Show this room as a TV view on this screen">
+          TV view
+        </button>
       </span>
     </form>
   )

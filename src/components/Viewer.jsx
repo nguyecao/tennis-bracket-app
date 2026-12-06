@@ -4,6 +4,7 @@ import { useTheme, findTheme } from '../lib/theme'
 import { savedRoom } from '../lib/storage'
 import Header from './Header'
 import Footer from './Footer'
+import { TvSetup, TvIcon } from './TvSetup'
 import Tournament from './Tournament'
 import { CheerButton, CheerLayer, CheerNotice } from './Cheers'
 import { trayFor } from '../lib/cheers'
@@ -12,7 +13,7 @@ const LABELS = { connecting: 'Connecting…', live: 'Live', offline: 'Host offli
 
 // Read-only view of someone else's live room.
 export default function Viewer({ code, onLeave, onHost }) {
-  const { status, tournament, theme: hostTheme, cheersOn, sendCheer, hostScoring, clockSkew, stuck, retry } = useViewer(code)
+  const { status, tournament, theme: hostTheme, cheersOn, sendCheer, hostScoring, clockSkew, stuck, noRelay, serverOk, retry } = useViewer(code)
 
   // Let viewers know when the host switches cheers off (not when they first arrive)
   const [cheersOffNote, setCheersOffNote] = useState(false)
@@ -35,6 +36,8 @@ export default function Viewer({ code, onLeave, onHost }) {
     if (hostTheme) setTheme(hostTheme)
   }, [hostTheme, setTheme])
 
+  const [tvOpen, setTvOpen] = useState(false)
+
   // This browser is the host of this room (e.g. you opened your own share link)
   const ownRoom = savedRoom() === code
 
@@ -45,6 +48,12 @@ export default function Viewer({ code, onLeave, onHost }) {
           Room {code} ·{' '}
           {stuck ? "Can't connect" : <span className={status === 'live' ? '' : 'loading'}>{LABELS[status]}</span>}
         </span>
+        {tournament && (
+          <button className="tv-button" onClick={() => setTvOpen(true)} title="Show this bracket on a TV">
+            <TvIcon />
+            TV
+          </button>
+        )}
         <button onClick={onLeave}>Leave</button>
       </Header>
 
@@ -67,6 +76,7 @@ export default function Viewer({ code, onLeave, onHost }) {
         </div>
       )}
 
+      {tvOpen && <TvSetup room={code} onClose={() => setTvOpen(false)} viewer />}
       <CheerLayer />
       {status === 'live' && tournament && cheersOn && (
         // The tray's last emoji follows the host's theme
@@ -92,12 +102,18 @@ export default function Viewer({ code, onLeave, onHost }) {
               📡
             </div>
             <h2>Can't connect to the host</h2>
-            <p>Your device can't reach the host's. This network may be blocking live connections.</p>
+            <p>
+              {serverOk
+                ? "The room is there, but this device can't open a connection to the host's."
+                : "This device can't reach the room server. This network or browser may be blocking live connections."}
+            </p>
             <ul>
               <li>Switch between Wi-Fi and mobile data, then retry</li>
               <li>Turn off any VPN or private browsing mode</li>
               <li>Make sure the host still has the bracket open</li>
+              <li>On the host's own computer, open it in the same browser the host is using</li>
             </ul>
+            {noRelay && <p className="cant-connect-note">No relay server is available right now, so the two devices have to reach each other directly.</p>}
             <button className="primary" onClick={retry}>
               Retry
             </button>

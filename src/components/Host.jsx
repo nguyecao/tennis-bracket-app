@@ -96,6 +96,8 @@ export default function Host({ startAtHome = false }) {
       change(withOnCourt(withSchedule(tournament, id, value), id, value.court), `match on ${value.court}`, { court: value.court, match: id }),
     editCourts: (rows) => change(withCourtList(tournament, rows), 'court changes', { courts: true }),
   }
+  // Up next: when to suggest matches (saved in the tournament, so the TV view follows it)
+  const setSuggest = (suggest) => change({ ...tournament, suggest }, 'suggestion setting')
 
   // Host's order for group players still tied after head-to-head
   // Ordering tied players can decide (or change) a round robin's champion, so it's checked too
@@ -172,6 +174,7 @@ export default function Host({ startAtHome = false }) {
           onScore={saveScore}
           onScoringChange={setScoringId}
           onCourt={onCourt}
+          onSuggest={setSuggest}
           defaultName={theme.defaultName}
           shareRoom={state.room}
           focus={focus}

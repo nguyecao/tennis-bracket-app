@@ -11,7 +11,10 @@ import Match from './Match'
 // followed: players highlighted with ★ (shown wherever they appear).
 // timeFor (optional): (match, where) -> the time shown above a match (see Match)
 // arrange: the setup preview, where first-round players and matches can be moved
-export default function Bracket({ title, rounds, labels, onPick, seedOf, followed, onScore, timeFor, waiting = false, arrange = false }) {
+// bare (TV view): just the rounds, without the card and its heading (the TV shows part of a
+// draw, so the heading's champion would be wrong)
+// roundNames (TV view): each round's name, when only part of a draw is shown
+export default function Bracket({ title, rounds, labels, onPick, seedOf, followed, onScore, timeFor, waiting = false, arrange = false, bare = false, roundNames = null }) {
   const champion = rounds.at(-1)[0].winner
   // The round in progress: the earliest round that still has an unplayed match.
   // (-1 when the bracket is finished.)
@@ -45,16 +48,19 @@ export default function Bracket({ title, rounds, labels, onPick, seedOf, followe
     if (!visible) box.scrollTo({ left: left - 12, behavior: 'smooth' })
   }, [current])
 
+  const Box = bare ? 'div' : 'section'
   return (
-    <section className="card">
-      <h2>
-        {title}
-        {champion && champion !== BYE && <span className="champ">🏆 {champion}</span>}
-      </h2>
+    <Box className={bare ? 'bracket-bare' : 'card'}>
+      {!bare && (
+        <h2>
+          {title}
+          {champion && champion !== BYE && <span className="champ">🏆 {champion}</span>}
+        </h2>
+      )}
       <div className={`bracket${arrange ? ' arranging' : ''}`} ref={scroller}>
         {rounds.map((matches, r) => (
           <div className={`round${r === current ? ' current' : ''}`} key={r}>
-            <h3>{roundName(matches.length)}</h3>
+            <h3>{roundNames?.[r] || roundName(matches.length)}</h3>
             <div className="matches">
               {matches.map((m, i) => {
                 // Winner's path: the elbow out of a decided match, and the line into the
@@ -92,6 +98,6 @@ export default function Bracket({ title, rounds, labels, onPick, seedOf, followe
           </div>
         ))}
       </div>
-    </section>
+    </Box>
   )
 }

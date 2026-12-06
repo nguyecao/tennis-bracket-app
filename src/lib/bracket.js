@@ -207,6 +207,7 @@ export function isTournament(t) {
   if (t.playing != null && !isPlaying(t.playing)) return false
   if (t.scoring != null && typeof t.scoring !== 'boolean') return false
   if (t.scoreTiebreak != null && typeof t.scoreTiebreak !== 'boolean') return false
+  if (t.suggest != null && !['empty', 'fill', 'off'].includes(t.suggest)) return false
   if (t.scores != null && (typeof t.scores !== 'object' || !Object.values(t.scores).every(isScore))) return false
 
   if (t.format === 'groups') {

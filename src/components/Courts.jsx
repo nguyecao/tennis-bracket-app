@@ -10,7 +10,8 @@ import { BYE } from '../lib/bracket'
 // board: courtBoard() (what's on each court). places: matchPlaces() (where each match sits).
 // now: the time on the host's clock (for "Live · 18 min").
 // host (host only): { onOpen(court), onEdit(), dragFrom(e, court) }. Viewers get onShow(matchId).
-export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden, onHiddenChange, host, onShow }) {
+// still (TV view): nothing to click, no Edit or Hide
+export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden, onHiddenChange, host, onShow, still = false }) {
   const courts = t.courts || []
   const inUse = board.byCourt.size
   const count = inUse ? `${inUse} of ${courts.length} in use` : courts.length === 1 ? 'Open' : `All ${courts.length} open`
@@ -34,6 +35,7 @@ export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden, 
           {inUse > 0 && <i className="live-dot" aria-hidden="true" />}
           {count}
         </span>
+        {!still && (
         <span className="courts-actions">
           {host && !hidden && (
             <button className="courts-toggle" onClick={host.onEdit}>
@@ -44,6 +46,7 @@ export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden, 
             {hidden ? 'Show' : 'Hide'}
           </button>
         </span>
+        )}
       </div>
       {!hidden && (
         <div className="courts-grid">
@@ -62,7 +65,7 @@ export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden, 
                 seedFor={seedFor}
                 now={now}
                 host={host}
-                onShow={onShow}
+                onShow={still ? null : onShow}
               />
             )
           })}
@@ -81,7 +84,7 @@ function Court({ court, on, where, planned, plannedWhere, followed, seedFor, now
     ? `${court}: ${m.a} vs ${m.b}, ${where || 'live'}${time ? `, on for ${time}` : ''}`
     : `${court}: open${planned ? `, next ${planned.a && planned.b ? `${planned.a} vs ${planned.b}` : plannedWhere}` : ''}`
   // Host: open the court's menu (or drag its match to another court). Viewer: show the match.
-  const click = host ? () => host.onOpen(court) : m ? () => onShow(m.id) : null
+  const click = host ? () => host.onOpen(court) : m && onShow ? () => onShow(m.id) : null
   const Tag = click ? 'button' : 'div'
 
   return (
@@ -253,7 +256,7 @@ export function CourtSheet({ court, t, board, ready, places, words, now, onPlace
     )
   }
 
-  // Matches planned for this court first, then by time, then in draw order
+  // Matches planned for this court first, then by time, then in order of play (see upNext.js)
   const order = [...ready].sort((x, y) => {
     const here = (r) => (t.matchCourts?.[r.m.id] === court ? 0 : 1)
     const time = (r) => t.times?.[r.m.id] || '99:99'

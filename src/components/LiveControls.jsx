@@ -5,12 +5,14 @@ import { useWakeLock } from '../lib/wakeLock'
 import { useLeaveWarning } from '../lib/leaveWarning'
 import { trayFor } from '../lib/cheers'
 import { CheerButton, CheerLayer } from './Cheers'
+import { TvSetup, TvIcon } from './TvSetup'
 
 // Host side of a live room: Go live / room status / Copy link / Cheers on-off / Stop sharing.
 // cheers: whether viewers may send cheers (the host can switch it off).
 // scoring: the match whose score box the host has open (viewers hold that match's alerts).
 export default function LiveControls({ room, lastRoom = null, tournament, theme, onRoomChange, cheers = true, onCheersChange, scoring = null }) {
   const { status, viewers, sendCheer } = useHost(room, tournament, theme, cheers, scoring)
+  const [tvOpen, setTvOpen] = useState(false)
 
   // While this tab is hosting a room, keep the screen awake so viewers don't lose
   // the connection when the phone would normally auto-lock.
@@ -95,6 +97,11 @@ export default function LiveControls({ room, lastRoom = null, tournament, theme,
           </>
         )}
       </button>
+      <button className="tv-button" onClick={() => setTvOpen(true)} title="Show the live bracket on a TV at the venue">
+        <TvIcon />
+        TV
+      </button>
+      {tvOpen && <TvSetup room={room} onClose={() => setTvOpen(false)} />}
       <button onClick={() => onRoomChange(null)} title="Stop sharing: viewers are disconnected">
         Stop<span className="wide-only"> sharing</span>
       </button>

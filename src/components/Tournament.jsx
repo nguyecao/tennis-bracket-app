@@ -13,6 +13,8 @@ import { AlertStack, useAlertsSetting, useMatchAlerts } from './MatchAlerts'
 import { isPoolPlay, groupWord } from '../lib/groups'
 import { entrantWords } from '../lib/entrants'
 import { courtBoard, matchPlaces, placeProblem, shortName } from '../lib/onCourt'
+import UpNextPanel from './UpNext'
+import { upNext, playOrder, byKey } from '../lib/upNext'
 import { CourtDock, CourtsPanel, CourtSheet, CourtsEditor, useCourtDrag, useCourtsHidden, useNow } from './Courts'
 
 // Tabs: [Group Stage] · Main Draw · Players. Leave out onPick / onReorder for a read-only (viewer) view.
@@ -43,6 +45,7 @@ export default function Tournament({
   preview = false,
   focus = null,
   onCourt,
+  onSuggest,
   clockSkew = 0,
 }) {
   const brackets = getBrackets(t)
@@ -115,6 +118,16 @@ export default function Tournament({
     onEnd: () => setDock(false),
   })
   const canDrag = !!hostCourts && showCourts
+
+  // Up next (host): the TV view's list of what's coming up, with ways to start each match.
+  // Shown once it's useful (there are courts to fill, or a live room's TV shows it), until
+  // every match is decided.
+  const showUpNext =
+    !!onSuggest &&
+    !!hostCourts &&
+    (courts.length > 0 || !!shareRoom) &&
+    brackets.all.some((m) => !m.winner && m.a !== BYE && m.b !== BYE)
+  const nextList = showUpNext ? upNext(t, brackets, board, places) : []
 
   const timesOn =
     !!onTime ||
@@ -354,6 +367,22 @@ export default function Tournament({
         />
       )}
 
+      {showUpNext && (
+        <UpNextPanel
+          t={t}
+          list={nextList}
+          board={board}
+          words={words}
+          onTv={!!shareRoom}
+          host={{
+            start: place,
+            schedule: (match, where) => setTiming({ match, where }),
+            drag: canDrag ? drag : null,
+            onSuggest,
+          }}
+        />
+      )}
+
       {/* Content fades and slides in from the side of the tab you picked */}
       <div key={tab} className={`tab-panel from-${direction}`}>
         {tab === 'players' ? (
@@ -458,10 +487,7 @@ export default function Tournament({
           court={sheet}
           t={t}
           board={board}
-          ready={[...places.keys()]
-            .map((id) => board.all.get(id))
-            .filter((m) => readyToPlay(m) && !board.byMatch[m.id])
-            .map((m, i) => ({ m, i }))}
+          ready={readyInPlayOrder(brackets, board, places)}
           places={places}
           words={words}
           now={now}
@@ -575,4 +601,14 @@ function DownloadIcon() {
       <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
     </svg>
   )
+}
+
+// Matches ready to go on a court, in the order Up next suggests them (earliest round first)
+function readyInPlayOrder(brackets, board, places) {
+  const order = playOrder(brackets)
+  return [...places.keys()]
+    .map((id) => board.all.get(id))
+    .filter((m) => readyToPlay(m) && !board.byMatch[m.id])
+    .sort((x, y) => byKey(order.get(x.id) || [9], order.get(y.id) || [9]))
+    .map((m, i) => ({ m, i }))
 }

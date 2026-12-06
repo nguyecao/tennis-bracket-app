@@ -78,6 +78,8 @@ const TAKEN_MS = 120000
 export const cleanCode = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
 
 export const roomLink = (code) => `${location.origin}${location.pathname}#room=${code}`
+// The same room as a TV view, for a big screen at the venue
+export const tvLink = (code) => `${roomLink(code)}&tv=1`
 
 // If the peer loses the server but isn't destroyed, reconnect (after a pause, so we
 // never try to revive a peer that is in the middle of being destroyed).
@@ -95,6 +97,15 @@ function keepAlive(peer, isStopped, onRetry) {
 // host is setting up a new bracket; cheers says whether the host allows cheering; scoring is the
 // match whose score box the host has open (or null); clock is the host's Date.now() when sent.
 // Cheers travel separately as { cheer: '👏' }.
+// Same browser, no network: a TV view (or viewer) opened in the same browser as the host talks
+// to it over a BroadcastChannel, so it works even where the two can't connect over WebRTC.
+// Viewer -> host: { t: 'hello' | 'ping' | 'bye', id } and { t: 'data', id, m } (a cheer).
+// Host -> one viewer: { to: id, m } (m: a room message, a cheer, or { beat: 1 } to say it's still there).
+// Host -> everyone: { t: 'host' } (just started: say hello) and { t: 'gone' } (stopped).
+const LOCAL_BEAT_MS = 4000
+const LOCAL_SILENT_MS = 12000
+const localChannel = (code) => (typeof BroadcastChannel === 'function' ? new BroadcastChannel(PREFIX + code) : null)
+
 const isMessage = (m) =>
   !!m && (m.tournament === null || isTournament(m.tournament)) && typeof m.theme === 'string'
 
@@ -116,9 +127,58 @@ export function useHost(code, tournament, theme, cheers = true, scoring = null) 
     let stopRelayRetry = () => {}
     let refusedSince = null // when the server first refused the code (in this run of refusals)
     const sync = () => setViewers(conns.current.length)
+    let local = null // the same-browser channel (see localChannel)
+    let beat = 0
+
+    // A viewer's cheer: check it, show it here, and pass it on to everyone else
+    const onCheerFrom = (conn, allowance, m) => {
+      if (!latest.current.cheers || !isCheer(m) || !allowance.take()) return
+      showCheer(m.cheer)
+      conns.current.forEach((c) => c !== conn && c.open && c.send({ cheer: m.cheer }))
+    }
+
+    function startLocal() {
+      local = localChannel(code)
+      if (!local) return
+      const byId = new Map() // viewer id -> { conn, allowance, seen }
+      const drop = (id) => {
+        const v = byId.get(id)
+        if (!v) return
+        byId.delete(id)
+        v.conn.open = false
+        conns.current = conns.current.filter((c) => c !== v.conn)
+        sync()
+      }
+      local.onmessage = ({ data: d }) => {
+        if (!d || typeof d.id !== 'string') return
+        if (d.t === 'hello' && !byId.has(d.id)) {
+          const conn = { open: true, local: true, send: (m) => local?.postMessage({ to: d.id, m }) }
+          byId.set(d.id, { conn, allowance: viewerAllowance(), seen: Date.now() })
+          conns.current.push(conn)
+          sync()
+          conn.send({ ...latest.current, clock: Date.now() })
+        } else if (d.t === 'hello' || d.t === 'ping') {
+          const v = byId.get(d.id)
+          if (v) v.seen = Date.now()
+        } else if (d.t === 'bye') drop(d.id)
+        else if (d.t === 'data') {
+          const v = byId.get(d.id)
+          if (v) onCheerFrom(v.conn, v.allowance, d.m)
+        }
+      }
+      // Say we're here (viewers waiting say hello), then keep saying so; forget silent viewers
+      local.postMessage({ t: 'host' })
+      beat = setInterval(() => {
+        for (const [id, v] of byId) {
+          if (Date.now() - v.seen > LOCAL_SILENT_MS) drop(id)
+          else v.conn.send({ beat: 1 })
+        }
+      }, LOCAL_BEAT_MS)
+    }
 
     async function start() {
       setStatus('connecting')
+      if (!local) startLocal()
       // Just claimed in the Go live box: use that peer, already open, instead of a new one
       const ready = claimed.get(code)
       claimed.delete(code)
@@ -156,11 +216,7 @@ export function useHost(code, tournament, theme, cheers = true, scoring = null) 
         // A viewer's cheer: check it, show it here, and pass it on to everyone else.
         // Each viewer has their own allowance, so nobody can flood the room.
         const allowance = viewerAllowance()
-        conn.on('data', (m) => {
-          if (!latest.current.cheers || !isCheer(m) || !allowance.take()) return
-          showCheer(m.cheer)
-          conns.current.forEach((c) => c !== conn && c.open && c.send({ cheer: m.cheer }))
-        })
+        conn.on('data', (m) => onCheerFrom(conn, allowance, m))
         conn.on('open', () => {
           conns.current.push(conn)
           sync()
@@ -204,6 +260,10 @@ export function useHost(code, tournament, theme, cheers = true, scoring = null) 
       release?.()
       stopRelayRetry()
       peer?.destroy()
+      clearInterval(beat)
+      local?.postMessage({ t: 'gone' })
+      local?.close()
+      local = null
       conns.current = []
       setViewers(0)
       setStatus('off')
@@ -229,13 +289,81 @@ export function useViewer(code) {
   const [status, setStatus] = useState('connecting')
   const [message, setMessage] = useState(null) // latest { tournament, theme, cheers } from the host
   const connRef = useRef(null)
+  const localSend = useRef(null) // set while talking to a host in this browser
+  const [noRelay, setNoRelay] = useState(false) // no relay server to fall back on (see ice.js)
   const [attempt, setAttempt] = useState(0) // bumped by retry() to start over from scratch
   const [stuck, setStuck] = useState(false)
+  // false while this device can't reach the room server; true once it has (stuck then means
+  // the host is there but the direct connection to it won't open)
+  const [serverOk, setServerOk] = useState(null)
 
   useEffect(() => {
+    setServerOk(null)
     let peer, conn, connectTimer, peerTimer, openTimer
     let stopped = false
     let stopRelayRetry = () => {}
+    // Same browser as the host: use the local channel, and only fall back to WebRTC without it
+    const local = localChannel(code)
+    const id = Math.random().toString(36).slice(2)
+    let localSeen = 0 // when the host last spoke on the local channel
+    let ping = 0
+    const localLive = () => Date.now() - localSeen < LOCAL_SILENT_MS
+    const handle = (m) => {
+      if (isMessage(m)) setMessage({ ...m, skew: Number.isFinite(m.clock) ? Date.now() - m.clock : 0 })
+      else if (isCheer(m)) showCheer(m.cheer)
+    }
+    if (local) {
+      local.onmessage = ({ data: d }) => {
+        if (stopped || !d) return
+        if (d.t === 'host') return local.postMessage({ t: 'hello', id }) // the host (re)started
+        if (d.t === 'gone') {
+          if (!localSeen) return // not talking to it (e.g. connected over the network instead)
+          localSeen = 0
+          setStatus('offline')
+          return startWebRtc()
+        }
+        if (d.to !== id) return
+        const first = !localLive()
+        localSeen = Date.now()
+        if (first) {
+          // Found the host in this browser: no need for a network connection
+          setStatus('live')
+          stopWebRtc()
+        }
+        handle(d.m)
+      }
+      local.postMessage({ t: 'hello', id })
+      ping = setInterval(() => {
+        local.postMessage({ t: localLive() ? 'ping' : 'hello', id })
+        if (localSeen && !localLive()) {
+          // the host's tab went quiet (closed, or asleep): back to the network
+          localSeen = 0
+          setStatus('offline')
+          startWebRtc()
+        }
+      }, LOCAL_BEAT_MS)
+      // Only while talking to the host in this browser (otherwise cheers go over the network)
+      localSend.current = (m) => {
+        if (!localLive()) return false
+        local.postMessage({ t: 'data', id, m })
+        return true
+      }
+    }
+    let webrtc = false // the network connection is wanted (started, or starting)
+    const stopWebRtc = () => {
+      webrtc = false
+      clearTimeout(connectTimer)
+      clearTimeout(peerTimer)
+      clearTimeout(openTimer)
+      stopRelayRetry()
+      peer?.destroy()
+      peer = conn = connRef.current = null
+    }
+    const startWebRtc = () => {
+      if (stopped || webrtc) return
+      webrtc = true
+      start()
+    }
 
     // next: the status to show while waiting to try again
     const retryConnect = (next) => {
@@ -247,7 +375,7 @@ export function useViewer(code) {
     }
 
     function connect() {
-      if (stopped || conn?.open || !peer?.open) return // !open: runs again on 'open'
+      if (stopped || localLive() || conn?.open || !peer?.open) return // !open: runs again on 'open'
       const c = peer.connect(PREFIX + code, { reliable: true })
       const old = conn
       conn = connRef.current = c
@@ -259,11 +387,7 @@ export function useViewer(code) {
         clearTimeout(openTimer)
         setStatus('live')
       })
-      c.on('data', (m) => {
-        if (c !== conn) return
-        if (isMessage(m)) setMessage({ ...m, skew: Number.isFinite(m.clock) ? Date.now() - m.clock : 0 })
-        else if (isCheer(m)) showCheer(m.cheer)
-      })
+      c.on('data', (m) => c === conn && handle(m))
       // A connection that was working and dropped: the host went away. One that never opened:
       // the host is there but we couldn't get through yet, so keep saying "Connecting".
       const failed = () => c === conn && retryConnect(opened ? 'offline' : 'connecting')
@@ -280,17 +404,22 @@ export function useViewer(code) {
 
     async function start() {
       const options = await peerOptions()
-      if (stopped) return
+      if (stopped || !webrtc || localLive()) return
+      setNoRelay(relayConfigured ? !hasRelay(options.config) : true)
       const p = (peer = new Peer(options))
       stopRelayRetry()
       stopRelayRetry = keepTryingRelay(p)
-      p.on('open', connect)
+      p.on('open', () => {
+        setServerOk(true)
+        connect()
+      })
       keepAlive(p, () => stopped, () => {})
       p.on('error', (err) => {
         if (err.type === 'peer-unavailable') return retryConnect('offline') // host not online
+        if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) setServerOk(false)
         setTimeout(() => {
-          if (stopped || !p.destroyed) return
-          setStatus('offline')
+          if (stopped || !webrtc || !p.destroyed || p !== peer) return
+          setStatus('connecting') // couldn't reach the room server: we don't know if the host is live
           clearTimeout(peerTimer)
           peerTimer = setTimeout(start, 4000)
         })
@@ -298,14 +427,16 @@ export function useViewer(code) {
     }
 
     setStatus('connecting')
-    start()
+    // A moment for a host in this browser to answer before going to the network
+    const startTimer = setTimeout(startWebRtc, local ? 700 : 0)
     return () => {
       stopped = true
-      clearTimeout(connectTimer)
-      clearTimeout(peerTimer)
-      clearTimeout(openTimer)
-      stopRelayRetry()
-      peer?.destroy()
+      clearTimeout(startTimer)
+      clearInterval(ping)
+      local?.postMessage({ t: 'bye', id })
+      local?.close()
+      localSend.current = null
+      stopWebRtc()
     }
   }, [code, attempt])
 
@@ -322,7 +453,8 @@ export function useViewer(code) {
   }
 
   // This viewer's cheer (already shown on their own screen) goes to the host to pass on
-  const sendCheer = (emoji) => connRef.current?.open && connRef.current.send({ cheer: emoji })
+  const sendCheer = (emoji) =>
+    localSend.current?.({ cheer: emoji }) || (connRef.current?.open && connRef.current.send({ cheer: emoji }))
 
   // tournament: undefined = nothing received yet, null = host is setting up
   return {
@@ -335,6 +467,9 @@ export function useViewer(code) {
     clockSkew: message?.skew || 0,
     sendCheer,
     stuck,
+    noRelay,
+    // stuck without ever reaching the room server: the problem is this device's connection
+    serverOk,
     retry,
   }
 }
