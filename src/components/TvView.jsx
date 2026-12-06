@@ -204,7 +204,7 @@ function TvBoard({ t, code, status, stuck, clockSkew, settings, theme }) {
         {(hasCourts || next.length > 0) && (
           <aside className="tv-side">
             {hasCourts && (
-              <Fit className="tv-courts" max={1.1} style={{ '--court-cols': courtColumns(t.courts.length, next.length > 0) }}>
+              <Fit className="tv-courts" max={1.1} variants={courtLayouts(t.courts.length)} shrink>
                 <CourtsPanel t={t} board={board} places={places} followed={NO_STARS} seedFor={seedFor} now={now} hidden={false} still />
               </Fit>
             )}
@@ -450,15 +450,17 @@ function short(where) {
 // How many courts across makes them biggest in the side panel: a court with its name and
 // status is about 1.9 times as tall as it is wide; the panel is about 1.45 times as tall as it
 // is wide on its own, or 0.8 with Up next below it
-function courtColumns(n, withNext) {
-  const tall = withNext ? 0.8 : 1.45
-  let best = 1
-  let bestSize = 0
+// The ways to lay out n courts, one per number of rows, each as narrow as that number of rows
+// allows (Fit picks the one that shows them biggest in the space there is)
+function courtLayouts(n) {
+  const out = []
+  let rows = 0
   for (let c = 1; c <= n; c++) {
-    const size = Math.min(1 / c, tall / (1.9 * Math.ceil(n / c)))
-    if (size > bestSize + 1e-9) [best, bestSize] = [c, size]
+    const r = Math.ceil(n / c)
+    if (r !== rows) out.push({ '--court-cols': c })
+    rows = r
   }
-  return best
+  return out
 }
 
 // The time on this device's clock, e.g. "2:47 PM", updated every few seconds
@@ -473,7 +475,10 @@ function useClock() {
 
 // Scale content to fill its box, keeping its shape: smaller draws grow (up to max), bigger ones
 // shrink. The content gets the box's full height, so bracket rounds spread out evenly.
-function Fit({ className, max = 2, style, children }) {
+// variants (optional): CSS variables to try on the content, e.g. column counts; the one that
+// can be shown biggest wins. shrink: in a flex column, take only the height the scaled content
+// needs and mark the column (data-fitted) so a sibling can grow into the rest.
+function Fit({ className, max = 2, style, variants, shrink = false, children }) {
   const box = useRef(null)
   const inner = useRef(null)
   const fit = useRef(() => {})
@@ -481,24 +486,48 @@ function Fit({ className, max = 2, style, children }) {
     const b = box.current
     const el = inner.current
     if (!b || !el) return
-    el.style.transform = 'none'
-    el.style.height = 'auto'
-    el.style.width = 'max-content'
-    const w = el.scrollWidth
-    const h = el.scrollHeight
+    const column = shrink ? b.parentElement : null
+    if (column) {
+      // measure the full space it could have first
+      b.style.flex = ''
+      delete column.dataset.fitted
+    }
     const bw = b.clientWidth
     const bh = b.clientHeight
+    const measure = (vars) => {
+      for (const [k, v] of Object.entries(vars || {})) el.style.setProperty(k, v)
+      el.style.transform = 'none'
+      el.style.height = 'auto'
+      el.style.width = 'max-content'
+      return { w: el.scrollWidth, h: el.scrollHeight }
+    }
+    let best = null
+    for (const vars of variants?.length ? variants : [null]) {
+      const { w, h } = measure(vars)
+      const s = w && h && bw && bh ? Math.min(bw / w, bh / h, max) : 0
+      if (!best || s > best.s + 1e-6) best = { vars, s }
+    }
+    if (variants?.length > 1) measure(best.vars) // put the winner back
+    const w = el.scrollWidth
+    const h = el.scrollHeight
     if (!w || !h || !bw || !bh) return
     const s = Math.min(bw / w, bh / h, max)
     el.style.height = `${bh / s}px`
     el.style.width = `${Math.max(w, Math.min(bw / s, w * 1.15))}px` // a little extra width spreads the rounds
     const used = el.offsetWidth * s
     el.style.transform = `translateX(${Math.max(0, (bw - used) / 2)}px) scale(${s})`
+    if (column && h * s < bh - 1) {
+      el.style.height = `${h}px`
+      b.style.flex = `0 0 ${Math.ceil(h * s)}px`
+      column.dataset.fitted = ''
+    }
   }
   useLayoutEffect(() => fit.current())
   useEffect(() => {
     const watch = new ResizeObserver(() => fit.current())
     watch.observe(box.current)
+    // shrink: its own size is set here, so watch the column and its other panels instead
+    if (shrink) for (const el of [box.current.parentElement, ...box.current.parentElement.children]) el !== box.current && watch.observe(el)
     document.fonts?.ready.then(() => fit.current())
     return () => watch.disconnect()
   }, [])
@@ -560,6 +589,8 @@ function TvControls({ code, settings, onChange, onExit, t, hostThemeName }) {
   return (
     <div className={`tv-controls${shown ? ' shown' : ''}`} ref={panel} aria-hidden={!shown}>
       <span className="tv-controls-title">TV view · Room {code}</span>
+      {/* settings, then buttons: each stays on one line, so a narrow screen wraps between them */}
+      <div className="tv-controls-set">
       <label>
         Look
         <select value={settings.theme} onChange={(e) => onChange({ theme: e.target.value })}>
@@ -588,8 +619,11 @@ function TvControls({ code, settings, onChange, onExit, t, hostThemeName }) {
           ))}
         </select>
       </label>
-      {canFull && <button onClick={toggleFull}>{full ? 'Exit full screen' : 'Full screen'}</button>}
-      <button onClick={onExit}>Leave TV view</button>
+      </div>
+      <div className="tv-controls-actions">
+        {canFull && <button onClick={toggleFull}>{full ? 'Exit full screen' : 'Full screen'}</button>}
+        <button onClick={onExit}>Leave TV view</button>
+      </div>
     </div>
   )
 }
