@@ -1,4 +1,5 @@
 import Logo from './Logo'
+import { BRAND } from '../lib/brand'
 
 // The site footer: the logo and a line about the app, then columns of links, then the small
 // print. A link with url: null isn't live yet and shows as plain text marked "Soon"; fill in
@@ -74,7 +75,7 @@ export default function Footer() {
         </nav>
       </div>
       <div className="footer-bottom">
-        <span>© {new Date().getFullYear()} TENNiiS.net</span>
+        <span>© {new Date().getFullYear()} {BRAND}</span>
         <span className="footer-legal">
           {LEGAL.map((l) => (
             <FooterLink key={l.label} {...l} />

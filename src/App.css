@@ -9,7 +9,7 @@
    Buttons: --btn / --on-btn (main buttons, the selected tab)
    Courts:  --surface (the court outside the lines), --surface-in (inside them), --surface-pattern
             (e.g. grass stripes), --tag (name tags on a court)
-   Logo:    --logo-ii */
+   Logo:    --logo-accent */
 :root,
 [data-theme='default'],
 [data-theme='classic'] {
@@ -45,7 +45,7 @@
   --surface-in: #46775c; /* deeper green inside them */
   --surface-pattern: none;
   --tag: #1b4332;
-  --logo-ii: #c0582b;
+  --logo-accent: #c0582b;
   --divider: rgba(243, 236, 220, 0.3); /* between the two players in a match */
   --current-round: rgba(27, 67, 50, 0.06); /* behind the round being played */
   --heading: var(--court-dark); /* headings on cards */
@@ -107,7 +107,7 @@
   --surface-in: #4a8a3a;
   --surface-pattern: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.07) 0 12.5%, transparent 12.5% 25%);
   --tag: #582c83;
-  --logo-ii: #c99afc; /* the purple, lightened to show on the dark green header */
+  --logo-accent: #c99afc; /* the purple, lightened to show on the dark green header */
 }
 [data-theme='australian-open'] {
   /* Kangaroo: Melbourne blues, blue hard courts */
@@ -130,7 +130,7 @@
   --surface: #1e5a9e; /* darker blue outside the lines */
   --surface-in: #3b86cc; /* the bright blue court */
   --tag: #0a2f6b;
-  --logo-ii: #3cd2ff;
+  --logo-accent: #3cd2ff;
 }
 [data-theme='us-open'] {
   /* Liberty: New York blue and yellow, blue courts in a green surround */
@@ -153,7 +153,7 @@
   --surface: #5f8c55; /* green outside the lines */
   --surface-in: #3c638e; /* blue inside */
   --tag: #0f2650;
-  --logo-ii: #ffcd2b;
+  --logo-accent: #ffcd2b;
 }
 [data-theme='roland-garros'] {
   /* Vino: brick and green, red clay courts */
@@ -183,7 +183,7 @@
   --surface: #c4643a; /* terre battue */
   --surface-in: #c4643a;
   --tag: #1a4d36;
-  --logo-ii: rgb(0, 255, 128); /* the highlight, bright on the brick header */
+  --logo-accent: rgb(0, 255, 128); /* the highlight, bright on the brick header */
 }
 [data-theme='dark'] {
   /* Dark: the Default look at night: deep green-black, cream text, clay touches */
@@ -228,7 +228,7 @@
   --surface-in: #2e4f3e;
   --surface-pattern: none;
   --tag: #0f1813;
-  --logo-ii: #d9774a;
+  --logo-accent: #d9774a;
   --rail: #17221c;
   --rail-border: #2b3a31;
   --shadow: 0 0 0 1px #223029, 0 12px 28px -18px rgba(0, 0, 0, 0.8);
@@ -281,7 +281,7 @@
   --rail: #12291e;
   --current-round: rgba(27, 67, 50, 0.07);
   --follow: #c48a2c;
-  --logo-ii: #e0855a;
+  --logo-accent: #e0855a;
   --cheer: #12291e;
   --cheer-ring: #c9a45a;
 }
@@ -306,7 +306,7 @@
   --rail: #2a1d15;
   --current-round: rgba(58, 42, 31, 0.07);
   --follow: #d39a3a;
-  --logo-ii: #d9874f;
+  --logo-accent: #d9874f;
   --cheer: #1b4332;
   --cheer-ring: #e8dcc2;
 }
@@ -331,7 +331,7 @@
   --rail: #141e2b;
   --current-round: rgba(28, 40, 56, 0.06);
   --follow: #d39a3a;
-  --logo-ii: #d9a45a;
+  --logo-accent: #d9a45a;
   --cheer: #1b4332;
   --cheer-ring: #c9a45a;
 }
@@ -377,7 +377,7 @@ header::after {
   pointer-events: none;
 }
 
-/* The logo: TENNiiS in a serif, the "ii" in italics, ".NET" set between two rules below */
+/* The logo: BRACQUET in a serif, the Q in italics and the accent color, ".NET" set between two rules below */
 .logo {
   display: inline-flex;
   flex-direction: column;
@@ -386,7 +386,7 @@ header::after {
   font: 700 2rem/1 var(--serif);
   letter-spacing: 0.06em;
 }
-.logo-ii { color: var(--logo-ii); font-style: italic; letter-spacing: 0.02em; transition: color 0.2s; }
+.logo-accent { color: var(--logo-accent); font-style: italic; letter-spacing: 0.02em; transition: color 0.2s; }
 .logo-net {
   display: flex;
   align-items: center;
@@ -813,7 +813,7 @@ button.resume {
   height: 1.2rem;
   flex-shrink: 0;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--surround) 0 40%, var(--court) 40% 70%, var(--logo-ii) 70%);
+  background: linear-gradient(135deg, var(--surround) 0 40%, var(--court) 40% 70%, var(--logo-accent) 70%);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
 }
 .player.won .seed { background: rgba(0, 0, 0, 0.15); }
@@ -2832,7 +2832,7 @@ body.court-dragging, body.court-dragging * { cursor: grabbing !important; user-s
 /* the accent is tuned for cards; on dark pages the logo's color reads better */
 [data-theme='dark'] .footer-col h2, [data-theme='forest'] .footer-col h2, [data-theme='timber'] .footer-col h2,
 [data-theme='ocean'] .footer-col h2, [data-theme='wimbledon'] .footer-col h2, [data-theme='australian-open'] .footer-col h2,
-[data-theme='us-open'] .footer-col h2, [data-theme='roland-garros'] .footer-col h2 { color: var(--logo-ii); }
+[data-theme='us-open'] .footer-col h2, [data-theme='roland-garros'] .footer-col h2 { color: var(--logo-accent); }
 .footer-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; font-size: 0.9rem; }
 .site-footer a { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
 .site-footer a:hover, .site-footer a:focus-visible { border-bottom-color: currentColor; }

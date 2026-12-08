@@ -2,6 +2,7 @@
 // Main Draw (and Consolation), plus group tables and results. It's a snapshot of the
 // bracket at the moment you tap Download. jsPDF is loaded only when needed.
 import { BYE, getBrackets, roundName, drawsOf } from './bracket'
+import { BRAND } from './brand'
 import { groupWord, isPoolPlay, pctText } from './groups'
 import { formatDay, isDay, dayFromTimestamp } from './dates'
 import { formatTime } from './times'
@@ -69,7 +70,7 @@ export async function downloadPdf(t, { name, accent }) {
     if (i === 0) drawInfo(doc, info)
 
     doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GREY)
-    doc.text(`Results as of ${saved} · TENNiiS.net`, M, PAGE.h - 24)
+    doc.text(`Results as of ${saved} · ${BRAND}`, M, PAGE.h - 24)
     doc.text(`Page ${i + 1} of ${pages.length}`, PAGE.w - M, PAGE.h - 24, { align: 'right' })
   })
 

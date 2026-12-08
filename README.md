@@ -1,4 +1,7 @@
-# 🎾 Tennis Bracket
+# 🎾 Bracquet.net
+
+Tennis brackets, live. (Bracquet = bracket + racquet.)
+
 
 Enter 2–128 names and generate a single-elimination bracket. No database — everything is saved in your browser's localStorage.
 
@@ -82,7 +85,7 @@ src/
     TimeEditor.jsx        host's box for setting a match's time and court
     QrShare.jsx           QR code card + enlarged view
     Modal.jsx             confirmation dialogs
-    Logo.jsx              the TENNiiS.net logo (header and footer)
+    Logo.jsx              the Bracquet.net logo (header and footer)
     TvView.jsx            the TV view (big screen at the venue)
     TvSetup.jsx           how to open the TV view, and the TV icon
     UpNext.jsx            host's Up next panel: start, drag or schedule what's coming up
@@ -110,6 +113,7 @@ src/
     times.js              match times: checking, formatting
     entrants.js           players or teams: the words the app uses
     courts.js             courts: names, checking, setting a match's time and court
+    brand.js              the app's name, wherever it's written out
     tv.js                 TV view: which pages to show, sections of big draws
     upNext.js             what's up next: scheduled matches, then suggestions in order of play
     onCourt.js            what's on each court now: putting matches on / off, renaming courts

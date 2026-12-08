@@ -1,0 +1,105 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lora:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet" />
+<style>
+  body { margin: 0; padding: 40px 48px 60px; background: #ece5d3; font-family: Inter, sans-serif; color: #1b4332; width: 1500px; }
+  h1 { font: 700 34px/1.1 Lora, serif; margin: 0 0 6px; }
+  .lead { margin: 0 0 28px; color: #5b6b5f; font-size: 15px; }
+  .concept { background: #fffcf4; border-radius: 14px; padding: 20px 24px 22px; margin-bottom: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .concept h2 { font: 700 21px Lora, serif; margin: 0 0 2px; }
+  .concept p { margin: 0 0 14px; color: #5b6b5f; font-size: 14px; }
+  .row { display: grid; grid-template-columns: 1.25fr 1fr 1fr 0.9fr; gap: 14px; align-items: stretch; }
+  .panel { border-radius: 10px; padding: 26px 22px 20px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+  .panel small { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .55; }
+  .t-default { background: #f3ecdc; --ink: #1b4332; --acc: #c0582b; --bg: #f3ecdc; }
+  .t-dark { background: #0f1813; --ink: #e6dcc6; --acc: #d9774a; --bg: #0f1813; }
+  .t-straw { background: #03552d; --ink: #ffffff; --acc: #c99afc; --bg: #03552d; }
+  .panel { color: var(--ink); }
+  /* the wordmark, built like the app's logo */
+  .logo { display: inline-flex; flex-direction: column; font: 700 var(--size, 52px)/1 Lora, serif; letter-spacing: .06em; color: var(--ink); }
+  .word { display: flex; align-items: baseline; white-space: nowrap; }
+  .q { height: .74em; width: auto; overflow: visible; margin: 0 .05em 0 .02em; align-self: baseline; transform: translateY(.01em); }
+  .net { display: flex; align-items: center; gap: .45em; margin-top: .3em; font: 600 calc(var(--size, 52px) * .3)/1 Inter, sans-serif; letter-spacing: .4em; text-indent: .4em; }
+  .net::before, .net::after { content: ''; flex: 1; height: max(1.5px, calc(var(--size, 52px) * .028)); background: currentColor; }
+  .small { --size: 30px; }
+  .icons { display: flex; align-items: flex-end; gap: 14px; justify-content: center; }
+  .icon { border-radius: 22%; background: #1b4332; display: grid; place-items: center; }
+  .icon svg { width: 72%; height: 72%; overflow: visible; }
+  .tab { display: inline-flex; align-items: center; gap: 6px; background: #fff; border-radius: 8px 8px 0 0; padding: 6px 12px; font-size: 12px; color: #333; box-shadow: 0 -1px 2px rgba(0,0,0,.08); }
+  .tab svg { width: 16px; height: 16px; }
+  .note { margin-top: 26px; font-size: 13px; color: #5b6b5f; }
+</style>
+</head>
+<body>
+<h1>Bracquet.net · logo ideas</h1>
+<p class="lead">Same build as the TENNiiS logo: the serif name, “.NET” between two rules, one eye-catcher in the middle in the theme’s accent color. Here the eye-catcher is the Q, drawn as a racquet. Each idea is shown on Default, Dark and Strawberry, small (header size on a phone), and as an app icon.</p>
+<div id="concepts"></div>
+<p class="note">The accent follows the theme, like the old “ii”: rust on Default, warm orange on Dark, lilac on Strawberry.</p>
+
+<script>
+// ----- the Q drawings (viewBox 0 0 100 100, cap height ≈ y 14–86, baseline y 86) -----
+const strings = (id, rx, ry, cx, cy, step, w, color, op) => {
+  let s = `<clipPath id="${id}"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/></clipPath><g clip-path="url(#${id})" stroke="${color}" stroke-width="${w}" opacity="${op}">`
+  for (let x = cx - rx; x <= cx + rx; x += step) s += `<line x1="${x}" y1="${cy - ry}" x2="${x}" y2="${cy + ry}"/>`
+  for (let y = cy - ry; y <= cy + ry; y += step) s += `<line x1="${cx - rx}" y1="${y}" x2="${cx + rx}" y2="${y}"/>`
+  return s + '</g>'
+}
+// A: a racquet, tilted like it's held, as the Q: oval head with strings for the bowl, an open
+// throat and the handle running down to the right as the tail
+const racquet = (id, { grip = 'var(--acc)', stringColor = 'var(--acc)', stringOp = 0.6 } = {}) => `
+  <g transform="rotate(-30 46 50)">
+    ${strings(id, 24, 31, 46, 40, 5.5, 1.5, stringColor, stringOp)}
+    <ellipse cx="46" cy="40" rx="28.5" ry="35.5" fill="none" stroke="var(--acc)" stroke-width="9"/>
+    <path d="M29 69 Q46 79 46 90 M63 69 Q46 79 46 90" stroke="var(--acc)" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <line x1="46" y1="88" x2="46" y2="114" stroke="${grip}" stroke-width="10.5" stroke-linecap="round"/>
+    <line x1="40" y1="114" x2="52" y2="114" stroke="${grip}" stroke-width="5" stroke-linecap="round"/>
+  </g>`
+// B: A plus a ball, in place of the old dots
+const ballAt = (x, y, r) => `
+  <circle cx="${x}" cy="${y}" r="${r}" fill="#d4e157"/>
+  <path d="M${x - r * 0.95} ${y - r * 0.35} Q${x} ${y + r * 0.2} ${x + r * 0.35} ${y + r * 0.95} M${x - r * 0.35} ${y - r * 0.95} Q${x} ${y - r * 0.2} ${x + r * 0.95} ${y + r * 0.35}" stroke="var(--bg)" stroke-width="${r * 0.22}" fill="none" stroke-linecap="round"/>`
+// C: the bowl is a ball, the tail a short handle
+const ballQ = () => `
+  <circle cx="46" cy="50" r="36" fill="var(--acc)"/>
+  <path d="M14 34 Q46 54 58 85 M34 15 Q46 46 78 64" stroke="var(--bg)" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+  <line x1="74" y1="80" x2="94" y2="102" stroke="var(--acc)" stroke-width="11" stroke-linecap="round"/>`
+// D: minimal: a ring with a few strings and a plain diagonal tail, so it reads as a Q first
+const minimal = () => `
+  <ellipse cx="46" cy="50" rx="31" ry="35" fill="none" stroke="var(--acc)" stroke-width="10"/>
+  <g stroke="var(--acc)" stroke-width="3" stroke-linecap="round" opacity=".75">
+    <line x1="36" y1="20" x2="36" y2="80"/><line x1="56" y1="20" x2="56" y2="80"/>
+    <line x1="18" y1="40" x2="74" y2="40"/><line x1="18" y1="60" x2="74" y2="60"/>
+  </g>
+  <line x1="64" y1="74" x2="92" y2="104" stroke="var(--acc)" stroke-width="10" stroke-linecap="round"/>`
+
+const CONCEPTS = [
+  { name: '1 · Racquet Q', text: 'The bowl of the Q is a racquet head with strings; the handle is the tail. The closest to “the Q is a racquet”.', q: (id) => racquet(id) },
+  { name: '2 · Racquet Q + ball', text: 'Same racquet, with a small ball at the top right, a nod to the dots of the old “ii”. Two accents: the racquet in the theme color, the ball always tennis-ball yellow.', q: (id) => racquet(id) + ballAt(88, 14, 9) },
+  { name: '3 · Ball Q', text: 'The bowl is a tennis ball (seams cut out), the tail a short handle. Bold and simple; reads well tiny.', q: () => ballQ() },
+  { name: '4 · Minimal strings', text: 'A plain Q first, racquet second: a ring with a few strings and the usual diagonal tail. The most legible as a word.', q: () => minimal() },
+  { name: '5 · Two-tone racquet', text: 'Racquet head and strings in the accent, the grip in the text color, so the handle ties the Q back into the word.', q: (id) => racquet(id, { grip: 'var(--ink)', stringColor: 'var(--ink)', stringOp: 0.35 }) },
+]
+
+let n = 0
+const qSvg = (c) => `<svg class="q" viewBox="0 0 100 100">${c.q('s' + ++n)}</svg>`
+const logo = (c, cls = '') => `<div class="logo ${cls}"><div class="word">BRAC${qSvg(c)}UET</div><div class="net">.NET</div></div>`
+const icon = (c, size) => `<div class="icon t-dark" style="width:${size}px;height:${size}px;--acc:${'#d9774a'};--ink:#e6dcc6;--bg:#1b4332;background:#1b4332"><svg viewBox="-4 6 104 104">${c.q('s' + ++n)}</svg></div>`
+
+document.getElementById('concepts').innerHTML = CONCEPTS.map((c) => `
+  <section class="concept">
+    <h2>${c.name}</h2><p>${c.text}</p>
+    <div class="row">
+      <div class="panel t-default"><small>Default</small>${logo(c)}${logo(c, 'small')}</div>
+      <div class="panel t-dark"><small>Dark</small>${logo(c)}</div>
+      <div class="panel t-straw"><small>Strawberry</small>${logo(c)}</div>
+      <div class="panel t-default"><small>App icon · favicon</small>
+        <div class="icons">${icon(c, 96)}${icon(c, 48)}${icon(c, 28)}</div>
+        <div style="text-align:center"><span class="tab"><svg viewBox="-4 6 104 104" style="--acc:#c0582b;--ink:#1b4332;--bg:#fff;overflow:visible">${c.q('s' + ++n)}</svg>Spring Open · Bracquet.net</span></div>
+      </div>
+    </div>
+  </section>`).join('')
+</script>
+</body>
+</html>
