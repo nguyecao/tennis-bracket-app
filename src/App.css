@@ -1051,17 +1051,21 @@ button.resume {
 }
 .edit-name:hover, .edit-name:focus-visible { opacity: 1; background: var(--page-tint); }
 .title-input {
-  width: min(100%, 32rem);
-  font: inherit;
-  font-size: 2.3rem;
-  font-weight: 700;
-  padding: 0.15rem 0.5rem;
+  /* Its own line, like the name it replaces, so the date stays underneath; same font, size and
+     line height, with the border and padding pulled outside, so nothing moves while editing */
+  display: block;
+  box-sizing: content-box;
+  width: min(100% - 1rem, 32rem);
+  margin: -2px 0 -2px calc(-0.4rem - 2px);
+  font: 700 2.3rem / 1.15 var(--serif);
+  letter-spacing: 0.01em;
+  padding: 0 0.4rem;
   border: 2px solid var(--on-page);
   border-radius: 8px;
   color: var(--on-page);
   background: var(--page-tint);
 }
-.title-input::placeholder { color: rgba(255, 255, 255, 0.55); }
+.title-input::placeholder { color: color-mix(in srgb, var(--on-page) 45%, transparent); }
 .title-input:focus { outline: none; }
 
 @media (max-width: 600px) {
