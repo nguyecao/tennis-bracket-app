@@ -4,7 +4,7 @@
 // scoring, consolation, courts, how many advance) are laid on top with withSetup(), so changing
 // them never undoes the host's arrangement.
 import { makeSlots, BYE } from './bracket'
-import { makeGroups } from './groups'
+import { makeGroups, maxFlights } from './groups'
 import { cleanCourts } from './courts'
 import { today } from './dates'
 
@@ -32,7 +32,7 @@ export const newSeed = () => Math.floor(Math.random() * 2 ** 32)
 
 // What decides where everyone goes. When it changes, the draw has to be made again.
 export const drawKey = (state, names) =>
-  JSON.stringify([names, state.mode, state.format, state.format === 'groups' ? state.groupSize : null])
+  JSON.stringify([names, state.mode, state.format, state.format !== 'knockout' ? state.groupSize : null])
 
 // A fresh draw for these names. created doubles as the preview's undo-history id.
 export function drawTournament(state, names, seed) {
@@ -45,6 +45,9 @@ export function drawTournament(state, names, seed) {
     times: {},
     matchCourts: {},
   }
+  // Pool play then flights is a group stage where everyone goes on (advance 'all') into flights
+  if (state.format === 'flights')
+    return { ...base, format: 'groups', groups: makeGroups(players, state.groupSize), advance: 'all', flights: state.flights, tieOrder: {} }
   return state.format === 'groups'
     ? { ...base, format: 'groups', groups: makeGroups(players, state.groupSize), advance: state.advance, tieOrder: {} }
     : { ...base, slots: makeSlots(players) }
@@ -56,17 +59,27 @@ export function withSetup(t, state) {
   const matchCourts = Object.fromEntries(Object.entries(t.matchCourts || {}).filter(([, c]) => courts.includes(c)))
   const groups = t.format === 'groups'
   const players = groups ? t.groups.reduce((n, g) => n + g.players.length, 0) : t.slots.filter((s) => s !== BYE).length
+  // Pool play then flights: ranked by share of games won, so scores are always kept; everyone
+  // already gets playoff matches, so there's no Consolation
+  const flights = groups && state.format === 'flights' ? Math.min(state.flights, Math.max(2, maxFlights(players))) : null
   const next = {
     ...t,
     name: state.name.trim(),
     date: state.date || today(), // not changed in setup = today
     info: state.info.trim(),
-    scoring: state.scoring, // keep score for this tournament
-    scoreTiebreak: state.scoring && groups && state.scoreTiebreak,
+    scoring: state.scoring || !!flights, // keep score for this tournament
+    scoreTiebreak: state.scoring && groups && !flights && state.scoreTiebreak,
     courts, // the tournament's courts (may be none)
     matchCourts, // each match's court (only courts that still exist)
-    consolation: state.consolation && (groups || players >= 4),
-    ...(groups && { advance: state.advance }),
+    consolation: !flights && state.consolation && (groups || players >= 4),
+    ...(groups && { advance: flights ? 'all' : state.advance }),
+  }
+  if (flights) {
+    next.flights = flights
+    next.flightSplit = state.flightSplit
+  } else {
+    delete next.flights
+    delete next.flightSplit
   }
   if (state.entrants === 'teams') next.entrants = 'teams' // players unless set
   else delete next.entrants

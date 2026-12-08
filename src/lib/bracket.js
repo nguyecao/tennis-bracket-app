@@ -1,4 +1,4 @@
-import { getGroups, mainDrawFromGroups } from './groups'
+import { getGroups, mainDrawFromGroups, flightsFromGroups, FLIGHT_COUNTS, FLIGHT_SPLITS } from './groups'
 import { scoreWinner, isScore } from './scores'
 import { isInfo } from './info'
 import { isTimes } from './times'
@@ -90,31 +90,58 @@ export function consolationSlots(main) {
 // Everything the screen needs, worked out from the saved tournament:
 // groups (group stage only), main draw rounds, consolation rounds, and placeholder labels
 // for Main Draw spots still waiting on a group.
+// flights (pool play then flights): [{ key, name, rounds, labels }] for Gold, Silver..., where
+// Gold is also `main` (its match ids start with 'm' like the Main Draw's).
 export function getBrackets(t) {
   let groups = null
   let slots = t.slots
   let labels = null
   let drawSeeds = null // Main Draw seeds earned in the group stage
+  let flights = null
   if (t.format === 'groups') {
     groups = getGroups(t)
-    const draw = mainDrawFromGroups(groups, t.advance)
-    slots = draw?.slots ?? null
-    labels = draw?.labels ?? null
-    drawSeeds = draw?.seeds ?? null
+    if (t.flights) {
+      const fs = flightsFromGroups(groups, t.flights, t.seeds || groups.flatMap((g) => g.players), t.flightSplit)
+      flights = fs.map((f) => ({ key: f.key, name: f.name, rounds: buildRounds(f.slots, t.winners, f.prefix), labels: f.labels }))
+      drawSeeds = Object.assign({}, ...fs.map((f) => f.seeds))
+      slots = fs[0].slots
+      labels = fs[0].labels
+    } else {
+      const draw = mainDrawFromGroups(groups, t.advance)
+      slots = draw?.slots ?? null
+      labels = draw?.labels ?? null
+      drawSeeds = draw?.seeds ?? null
+    }
   }
-  const main = slots ? buildRounds(slots, t.winners, 'm') : null
+  const main = flights ? flights[0].rounds : slots ? buildRounds(slots, t.winners, 'm') : null
   const consolation =
-    main && t.consolation && slots.length >= 4
+    main && !flights && t.consolation && slots.length >= 4
       ? buildRounds(consolationSlots(main), t.winners, 'c')
       : null
   // Attach each match's score (only if it still belongs to the same two players)
-  const all = [...(groups || []).flatMap((g) => g.matches), ...[...(main || []), ...(consolation || [])].flat()]
+  const draws = flights ? flights.map((f) => f.rounds) : [main, consolation]
+  const all = [...(groups || []).flatMap((g) => g.matches), ...draws.flatMap((rounds) => (rounds || []).flat())]
   for (const m of all) {
     const s = t.scores?.[m.id]
     m.score = s && s.a === m.a && s.b === m.b ? s.sets : null
   }
-  return { groups, main, consolation, labels, drawSeeds, all }
+  return { groups, main, consolation, flights, labels, drawSeeds, all }
 }
+
+// The tournament's knockout draws, in order: the Main Draw and Consolation, or the flights
+// (Gold, Silver...). Each: { key, title, rounds, labels, prefix } where prefix starts the match
+// ids and `title` is what the draw is called ("Main Draw", "Consolation", "Gold").
+export function drawsOf(brackets) {
+  if (brackets.flights)
+    return brackets.flights.map((f) => ({ key: f.key, title: f.name, rounds: f.rounds, labels: f.labels, prefix: f.rounds[0]?.[0]?.id.replace(/\d.*$/, '') }))
+  return [
+    brackets.main && { key: 'main', title: 'Main Draw', rounds: brackets.main, labels: brackets.labels, prefix: 'm' },
+    brackets.consolation && { key: 'consolation', title: 'Consolation', rounds: brackets.consolation, labels: null, prefix: 'c' },
+  ].filter(Boolean)
+}
+
+// The draw a knockout match belongs to (null for group matches)
+export const drawOfMatch = (brackets, id) => drawsOf(brackets).find((d) => d.rounds.some((ms) => ms.some((m) => m.id === id))) || null
 
 // Drop any picks that no longer apply (e.g. an earlier result or a group's order changed
 // and that player is no longer in the match).
@@ -208,6 +235,7 @@ export function isTournament(t) {
   if (t.scoring != null && typeof t.scoring !== 'boolean') return false
   if (t.scoreTiebreak != null && typeof t.scoreTiebreak !== 'boolean') return false
   if (t.suggest != null && !['empty', 'fill', 'off'].includes(t.suggest)) return false
+  if (t.queue != null && !(Array.isArray(t.queue) && t.queue.length <= 64 && t.queue.every((id) => typeof id === 'string' && id.length <= 24))) return false
   if (t.scores != null && (typeof t.scores !== 'object' || !Object.values(t.scores).every(isScore))) return false
 
   if (t.format === 'groups') {
@@ -219,7 +247,13 @@ export function isTournament(t) {
         (Number.isInteger(t.advance) &&
           t.advance >= 1 &&
           t.groups.every((g) => g.players.length > t.advance || t.groups.length * t.advance === 1))) &&
-      (t.tieOrder == null || Object.values(t.tieOrder).every(isNameList))
+      (t.tieOrder == null || Object.values(t.tieOrder).every(isNameList)) &&
+      // flights: only after pool play, and every flight needs at least 2
+      (t.flights == null ||
+        (t.advance === 'all' &&
+          FLIGHT_COUNTS.includes(t.flights) &&
+          (t.flightSplit == null || FLIGHT_SPLITS.includes(t.flightSplit)) &&
+          t.groups.reduce((n, g) => n + g.players.length, 0) >= t.flights * 2))
     )
   }
 

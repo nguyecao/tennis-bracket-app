@@ -1,5 +1,5 @@
 // Match alerts for highlighted (★) players: what to say when one of their matches finishes.
-import { BYE, roundName } from './bracket'
+import { BYE, roundName, drawOfMatch } from './bracket'
 import { groupWord, roundRobinChampion } from './groups'
 
 // Every decided match (no byes): match id -> winner's name
@@ -47,13 +47,15 @@ export function alertsFor(matchId, t, brackets, followed) {
     tab = 'groups'
     champion = roundRobinChampion(groups, !!main) === m.winner
   } else {
-    const isMain = matchId.startsWith('m')
-    const rounds = isMain ? main : consolation
-    const r = +/^[mc](\d+)-/.exec(matchId)[1]
-    const prefix = isMain ? '' : 'Consolation '
+    const draw = drawOfMatch(brackets, matchId)
+    const isMain = draw.key === 'main' && !brackets.flights
+    const rounds = draw.rounds
+    const r = +/^[a-z](\d+)-/.exec(matchId)[1]
+    // "Consolation Semifinals", "Silver Final"; the Main Draw's rounds go without a prefix
+    const prefix = isMain ? '' : `${draw.title} `
     const last = r === rounds.length - 1
     champion = last
-    winNext = last ? `wins the ${isMain ? 'Main Draw' : 'Consolation'} 🏆` : `into the ${prefix}${roundName(rounds[r + 1].length)}`
+    winNext = last ? `wins ${brackets.flights ? draw.title : `the ${draw.title}`} 🏆` : `into the ${prefix}${roundName(rounds[r + 1].length)}`
     // First-match losers in the Main Draw go on to the Consolation
     const toConsolation =
       isMain && consolation?.[0]?.some((c) => c.a === loser || c.b === loser)

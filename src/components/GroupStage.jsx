@@ -1,12 +1,15 @@
 import { useLayoutEffect, useRef } from 'react'
 import Match from './Match'
 import { useArrange } from './Arrange'
-import { isPoolPlay, groupWord, roundRobinChampion } from '../lib/groups'
+import { isPoolPlay, groupWord, roundRobinChampion, overallRanking, flightSizes, pctText } from '../lib/groups'
 
 // All groups: standings table + round-robin matches for each.
 // scoreTiebreak: standings also use set and game difference (shown as extra columns).
 // timeFor (optional): (match, where) -> the time shown above a match (see Match)
-export default function GroupStage({ groups, words: w, advance, hasMainDraw, onPick, onReorder, seedOf, followed, onScore, onShowMain, scoreTiebreak, timeFor }) {
+// flights (pool play then flights): the playoff draws [{ key, title }]; pools are ranked by share
+// of games won, and an overall table shows where everyone is headed. entryOrder: the entry list
+// (the last tiebreak across pools).
+export default function GroupStage({ groups, words: w, advance, hasMainDraw, onPick, onReorder, seedOf, followed, onScore, onShowMain, scoreTiebreak, timeFor, flights = null, flightSplit, entryOrder = null }) {
   const allDone = groups.every((g) => g.done)
   const champion = roundRobinChampion(groups, hasMainDraw)
   const pools = isPoolPlay(advance) // everyone goes on; results only decide seeding
@@ -19,20 +22,32 @@ export default function GroupStage({ groups, words: w, advance, hasMainDraw, onP
         {champion && <span className="champ">🏆 {champion}</span>}
       </h2>
       <p className="muted group-help">
-        {pools
+        {flights ? (
+          <>
+            Everyone goes on to the playoffs: {flights.map((f) => f.title).join(', ')}. {w.Many} are ranked by the share of
+            games they win in pool play (then wins, then game difference), and split in that order: the best to{' '}
+            {flights[0].title}, the next to {flights[1].title}
+            {flights.length > 2 ? ', and so on' : ''}.{' '}
+            {onReorder ? `Use ▲▼ to order ${w.many} still tied within a pool.` : ''}
+          </>
+        ) : pools
           ? 'Everyone goes on to the Main Draw; pool results decide the seeds (all pool winners first, then 2nd places, and so on). '
           : hasMainDraw
             ? `Top ${advance} in each group advance to the Main Draw. `
             : 'Everyone plays everyone; the best record wins. '}
-        Ties are broken by head-to-head{scoreTiebreak ? ', then set difference, then game difference' : ''}
-        {onReorder ? `; use ▲▼ to order ${w.many} who are still tied.` : '.'}
+        {!flights && (
+          <>
+            Ties are broken by head-to-head{scoreTiebreak ? ', then set difference, then game difference' : ''}
+            {onReorder ? `; use ▲▼ to order ${w.many} who are still tied.` : '.'}
+          </>
+        )}
       </p>
 
       {allDone && hasMainDraw && (
         <div className="notice-bar">
-          {pools ? 'Pool play' : 'Group stage'} complete. The Main Draw is set.
+          {pools ? 'Pool play' : 'Group stage'} complete. {flights ? 'The playoffs are set.' : 'The Main Draw is set.'}
           <button className="primary" onClick={onShowMain}>
-            View Main Draw →
+            {flights ? 'View playoffs →' : 'View Main Draw →'}
           </button>
         </div>
       )}
@@ -48,6 +63,7 @@ export default function GroupStage({ groups, words: w, advance, hasMainDraw, onP
             followed={followed}
             onScore={onScore}
             scoreTiebreak={scoreTiebreak}
+            pct={!!flights}
             timeFor={timeFor}
             onPick={onPick}
             onReorder={onReorder}
@@ -55,7 +71,80 @@ export default function GroupStage({ groups, words: w, advance, hasMainDraw, onP
           />
         ))}
       </div>
+
+      {flights && <PlayoffSeeding groups={groups} flights={flights} split={flightSplit} w={w} word={word} entryOrder={entryOrder} followed={followed} done={allDone} />}
     </section>
+  )
+}
+
+// Pool play then flights: everyone ranked across all pools, and the playoff bracket each place
+// goes to. Until every pool is finished it's the standings so far ("if pool play ended now").
+function PlayoffSeeding({ groups, flights, split, w, word, entryOrder, followed, done }) {
+  const ranking = overallRanking(groups, entryOrder || groups.flatMap((g) => g.players))
+  const sizes = flightSizes(ranking.length, flights.length, split)
+  const flightOf = (rank) => {
+    let end = 0
+    for (let f = 0; f < sizes.length; f++) if (rank <= (end += sizes[f])) return f
+    return sizes.length - 1
+  }
+  const started = groups.some((g) => g.played > 0)
+  // A winner picked without a score adds no games, so it can't count toward the ranking
+  const unscored = groups.reduce((n, g) => n + g.matches.filter((m) => m.winner && !m.score?.length).length, 0)
+  return (
+    <div className="playoff-seeding">
+      <h3>Playoff seeding</h3>
+      {unscored > 0 && (
+        <p className="tie-note">
+          {unscored === 1 ? '1 pool result has' : `${unscored} pool results have`} no score, so {unscored === 1 ? 'it doesn\'t' : 'they don\'t'}{' '}
+          count toward games won. Tap “+ Add score” on {unscored === 1 ? 'it' : 'them'} to include {unscored === 1 ? 'it' : 'them'}.
+        </p>
+      )}
+      <p className="muted">
+        {done
+          ? 'Final order after pool play.'
+          : started
+            ? "As it stands now. It's set once every pool is finished."
+            : `${sizes.map((n, f) => `${n} to ${flights[f].title}`).join(', ')}. The order is set by pool play.`}
+      </p>
+      {started && (
+        <table className="standings seeding-table">
+          <thead>
+            <tr>
+              <th className="num-col">#</th>
+              <th className="player-col">{w.One}</th>
+              <th className="num-col">{word}</th>
+              <th className="num-col">W–L</th>
+              <th className="num-col" title="Share of games won">Games</th>
+              <th className="flight-col">Playoffs</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ranking.map((r, i) => {
+              const f = flightOf(r.rank)
+              const first = i > 0 && flightOf(r.rank - 1) !== f
+              return (
+                <tr key={r.name} className={`${first ? 'flight-start' : ''}${followed?.has(r.name) ? ' followed' : ''}`}>
+                  <td>{r.rank}</td>
+                  <td className="player-col" title={r.name}>
+                    <div className="player-cell">
+                      <span className="name">{r.name}</span>
+                    </div>
+                  </td>
+                  <td>{r.group}</td>
+                  <td>
+                    {r.w}–{r.l}
+                  </td>
+                  <td title={`${r.won}–${r.lost} in games`}>{pctText(r)}</td>
+                  <td className="flight-col">
+                    <span className={`flight-chip flight-${flights[f].key}`}>{flights[f].title}</span>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
   )
 }
 
@@ -88,7 +177,7 @@ function useRowSlide(order) {
 }
 
 // advance: how many rows to mark as going through (0 in pool play, where everyone does)
-function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followed, onScore, scoreTiebreak, timeFor }) {
+function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followed, onScore, scoreTiebreak, pct, timeFor }) {
   const { table, rounds, played, matches, done, tiesSet } = group
   const rowRef = useRowSlide(table.map((r) => r.name).join('|'))
 
@@ -144,6 +233,7 @@ function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followe
             <th className="player-col">{w.One}</th>
             <th className="num-col">W</th>
             <th className="num-col">L</th>
+            {pct && <th className="diff-col" title="Share of games won">Games</th>}
             {scoreTiebreak && (
               <>
                 <th className="diff-col" title="Set difference">Sets</th>
@@ -173,6 +263,7 @@ function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followe
               </td>
               <td>{r.w}</td>
               <td>{r.l}</td>
+              {pct && <td className="diff" title={`${r.won}–${r.lost} in games`}>{pctText(r)}</td>}
               {scoreTiebreak && (
                 <>
                   <td className="diff">{signed(r.sets)}</td>

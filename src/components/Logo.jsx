@@ -4,7 +4,7 @@ export default function Logo({ as: Tag = 'div', className = '' }) {
   return (
     <Tag className={`logo ${className}`.trim()} aria-label="TENNiiS.net">
       <span>
-        TENN<span className="logo-ii">ii</span>S
+        BRAC<span className="logo-ii">Q</span>UET
       </span>
       <span className="logo-net" aria-hidden="true">
         .NET

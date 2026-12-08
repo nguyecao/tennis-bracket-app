@@ -98,6 +98,8 @@ export default function Host({ startAtHome = false }) {
   }
   // Up next: when to suggest matches (saved in the tournament, so the TV view follows it)
   const setSuggest = (suggest) => change({ ...tournament, suggest }, 'suggestion setting')
+  // ...and the host's own order of what's next (matches dragged into Up next)
+  const setQueue = (queue) => change({ ...tournament, queue }, 'Up next order')
 
   // Host's order for group players still tied after head-to-head
   // Ordering tied players can decide (or change) a round robin's champion, so it's checked too
@@ -175,6 +177,7 @@ export default function Host({ startAtHome = false }) {
           onScoringChange={setScoringId}
           onCourt={onCourt}
           onSuggest={setSuggest}
+          onQueue={setQueue}
           defaultName={theme.defaultName}
           shareRoom={state.room}
           focus={focus}

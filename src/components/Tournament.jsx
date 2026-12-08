@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useFollowed } from '../lib/follow'
 import Players from './Players'
-import { BYE, getBrackets, readyToPlay } from '../lib/bracket'
+import { BYE, getBrackets, readyToPlay, drawsOf } from '../lib/bracket'
 import Bracket from './Bracket'
 import GroupStage from './GroupStage'
 import TournamentTitle from './TournamentTitle'
@@ -14,8 +14,8 @@ import { isPoolPlay, groupWord } from '../lib/groups'
 import { entrantWords } from '../lib/entrants'
 import { courtBoard, matchPlaces, placeProblem, shortName } from '../lib/onCourt'
 import UpNextPanel from './UpNext'
-import { upNext, playOrder, byKey } from '../lib/upNext'
-import { CourtDock, CourtsPanel, CourtSheet, CourtsEditor, useCourtDrag, useCourtsHidden, useNow } from './Courts'
+import { upNext, playOrder, byKey, queueWith, queueWithout, UP_NEXT_HOST_MAX } from '../lib/upNext'
+import { CourtDock, CourtsPanel, CourtSheet, CourtsEditor, useMatchDrag, useCourtsHidden, useNow } from './Courts'
 
 // Tabs: [Group Stage] · Main Draw · Players. Leave out onPick / onReorder for a read-only (viewer) view.
 // defaultName: shown when the tournament has no name (depends on the theme).
@@ -46,6 +46,7 @@ export default function Tournament({
   focus = null,
   onCourt,
   onSuggest,
+  onQueue,
   clockSkew = 0,
 }) {
   const brackets = getBrackets(t)
@@ -103,22 +104,6 @@ export default function Tournament({
     setSheet(null)
     glowPlaced(court, id)
   }
-  // Dragging a match while the Courts panel is out of sight (scrolled away, or hidden): a small
-  // pop-up of the courts appears at the top of the window to drop it on
-  const [dock, setDock] = useState(false)
-  const drag = useCourtDrag({
-    check: (id, court) => placeProblem(board, board.all.get(id), court, words),
-    describe,
-    onDrop: place,
-    onBegin: () => {
-      const show = !courtsInView()
-      setDock(show)
-      return show
-    },
-    onEnd: () => setDock(false),
-  })
-  const canDrag = !!hostCourts && showCourts
-
   // Up next (host): the TV view's list of what's coming up, with ways to start each match.
   // Shown once it's useful (there are courts to fill, or a live room's TV shows it), until
   // every match is decided.
@@ -127,7 +112,47 @@ export default function Tournament({
     !!hostCourts &&
     (courts.length > 0 || !!shareRoom) &&
     brackets.all.some((m) => !m.winner && m.a !== BYE && m.b !== BYE)
-  const nextList = showUpNext ? upNext(t, brackets, board, places) : []
+  const nextList = showUpNext ? upNext(t, brackets, board, places, UP_NEXT_HOST_MAX) : []
+  const stillWaiting = (id) => {
+    const m = board.all.get(id)
+    return !!m && readyToPlay(m) && !board.byMatch[id]
+  }
+  const queueAt = (id, at) => {
+    onQueue(queueWith(t, nextList, id, at, stillWaiting))
+    glowUpNext(id)
+  }
+  const unqueue = (id) => onQueue(queueWithout(t, id))
+
+  // Dragging a match (host, with a mouse) onto a court or into Up next. With either panel out of
+  // sight (scrolled away, or hidden), a small pop-up at the top of the window takes the drop.
+  const [dock, setDock] = useState(null) // { courts, upNext }: which parts the pop-up shows
+  const dragTargets = [showCourts && 'a court', showUpNext && 'Up next'].filter(Boolean)
+  const drag = useMatchDrag({
+    check: (id, target) => {
+      const m = board.all.get(id)
+      if (target.court != null) return placeProblem(board, m, target.court, words)
+      if (board.byMatch[id]) return `On ${board.byMatch[id]} now`
+      if (!readyToPlay(m)) return m?.winner ? 'This match is already played' : `This match needs both ${words.many}`
+      return null
+    },
+    describe: (id, target) => {
+      if (target.court != null) return describe(id, target.court)
+      const m = board.all.get(id)
+      // where it ends up: the rows above the drop point, not counting itself
+      const pos = nextList.slice(0, target.upNext).filter((x) => x.m.id !== id).length
+      const moving = nextList.some((x) => x.m.id === id)
+      return `${moving ? 'Move' : 'Put'} ${shortName(m.a)} vs ${shortName(m.b)} ${pos === 0 ? 'first' : `at #${pos + 1}`} in Up next`
+    },
+    onDrop: (id, target) => (target.court != null ? place(id, target.court) : queueAt(id, target.upNext)),
+    onBegin: () => {
+      const parts = { courts: showCourts && !courtsInView(), upNext: showUpNext && !upNextInView() }
+      setDock(parts.courts || parts.upNext ? parts : null)
+      return !!(parts.courts || parts.upNext)
+    },
+    onEnd: () => setDock(null),
+    idle: dragTargets.length ? `Drop on ${dragTargets.join(' or in ')}` : 'Drop on a court',
+  })
+  const canDrag = !!hostCourts && (showCourts || showUpNext)
 
   const timesOn =
     !!onTime ||
@@ -224,7 +249,8 @@ export default function Tournament({
   // Numbers shown on the tabs
   const played = groups ? groups.reduce((n, g) => n + g.played, 0) : 0
   const total = groups ? groups.reduce((n, g) => n + g.matches.length, 0) : 0
-  const mainPlayed = main ? main.flat().filter((m) => m.winner && m.a !== BYE && m.b !== BYE).length : 0
+  const mainPlayed = drawsOf(brackets).reduce((n, d) => n + d.rounds.flat().filter((m) => m.winner && m.a !== BYE && m.b !== BYE).length, 0)
+  const flights = !!brackets.flights
   const playerCount = groups ? groups.reduce((n, g) => n + g.players.length, 0) : t.slots.filter((s) => s !== BYE).length
 
   // Sliding highlight behind the selected tab: measure the selected tab and move to it
@@ -301,8 +327,8 @@ export default function Tournament({
               )}
               {main && (
                 <button role="tab" aria-selected={tab === 'main'} onClick={() => switchTab('main')}>
-                  <span className="wide-only">Main Draw</span>
-                  <span className="narrow-only">Draw</span>
+                  <span className="wide-only">{flights ? 'Playoffs' : 'Main Draw'}</span>
+                  <span className="narrow-only">{flights ? 'Playoffs' : 'Draw'}</span>
                   {groups && groupsDone && mainPlayed === 0 && <span className="tab-meta tab-ready">Ready</span>}
                 </button>
               )}
@@ -378,6 +404,8 @@ export default function Tournament({
             start: place,
             schedule: (match, where) => setTiming({ match, where }),
             drag: canDrag ? drag : null,
+            unqueue,
+            moveUp: (id, i) => queueAt(id, i - 1),
             onSuggest,
           }}
         />
@@ -411,10 +439,30 @@ export default function Tournament({
             followed={followed}
             onScore={openScore}
             timeFor={timeFor}
-            scoreTiebreak={!!(t.scoring && t.scoreTiebreak)}
+            scoreTiebreak={!!(t.scoring && t.scoreTiebreak && !flights)}
+            flights={flights ? drawsOf(brackets) : null}
+            flightSplit={t.flightSplit}
+            entryOrder={t.seeds}
             onShowMain={() => switchTab('main')}
           />
         ) : (
+          flights ? (
+            // Pool play then flights: Gold, Silver, Bronze... one after another
+            drawsOf(brackets).map((d) => (
+              <Bracket
+                key={d.key}
+                title={d.title}
+                rounds={d.rounds}
+                labels={d.labels}
+                onPick={onPick}
+                seedOf={drawSeedOf}
+                followed={followed}
+                onScore={openScore}
+                timeFor={timeFor}
+                waiting={!groupsDone}
+              />
+            ))
+          ) : (
           <>
             <Bracket
               title="Main Draw"
@@ -441,6 +489,7 @@ export default function Tournament({
               />
             )}
           </>
+          )
         )}
       </div>
 
@@ -473,6 +522,20 @@ export default function Tournament({
                 }
               : null
           }
+          upNext={
+            showUpNext && stillWaiting(timing.match.id)
+              ? {
+                  queued: nextList.some((x) => x.queued && x.m.id === timing.match.id),
+                  onToggle: () => {
+                    const id = timing.match.id
+                    setTiming(null)
+                    if (nextList.some((x) => x.queued && x.m.id === id)) unqueue(id)
+                    // after the matches already put there
+                    else queueAt(id, nextList.filter((x) => x.queued).length)
+                  },
+                }
+              : null
+          }
           onClose={() => setTiming(null)}
           onSave={(value) => {
             onTime(timing.match.id, value)
@@ -481,13 +544,13 @@ export default function Tournament({
         />
       )}
 
-      {dock && canDrag && <CourtDock courts={courts} board={board} />}
+      {dock && canDrag && <CourtDock courts={dock.courts ? courts : []} board={board} upNext={dock.upNext ? nextList : null} />}
       {sheet && hostCourts && courts.includes(sheet) && (
         <CourtSheet
           court={sheet}
           t={t}
           board={board}
-          ready={readyInPlayOrder(brackets, board, places)}
+          ready={readyInPlayOrder(brackets, board, places, t.queue)}
           places={places}
           words={words}
           now={now}
@@ -571,6 +634,23 @@ function courtsInView() {
   return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= Math.min(120, r.height)
 }
 
+// Enough of the Up next panel's list on screen to drop a match in (not hidden, not scrolled away)
+function upNextInView() {
+  const list = document.querySelector('.upnext-card:not(.collapsed)')
+  if (!list) return false
+  const r = list.getBoundingClientRect()
+  return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= Math.min(120, r.height)
+}
+
+// After a match goes into Up next: light up its row if it's on screen
+function glowUpNext(matchId) {
+  setTimeout(() => {
+    const row = document.querySelector(`.upnext-card [data-upnext-row][data-match-id="${CSS.escape(matchId)}"]`)
+    const r = row?.getBoundingClientRect()
+    if (r && r.bottom > 0 && r.top < innerHeight) showAndGlow(row)
+  }, 0)
+}
+
 // After a match goes on a court: light up the court if it's on screen, else the match itself,
 // without scrolling away from where the host is working
 function glowPlaced(court, matchId) {
@@ -603,12 +683,17 @@ function DownloadIcon() {
   )
 }
 
-// Matches ready to go on a court, in the order Up next suggests them (earliest round first)
-function readyInPlayOrder(brackets, board, places) {
+// Matches ready to go on a court: the host's Up next order first, then the order Up next
+// suggests them in (earliest round first)
+function readyInPlayOrder(brackets, board, places, queue) {
   const order = playOrder(brackets)
+  const pinned = (m) => {
+    const i = Array.isArray(queue) ? queue.indexOf(m.id) : -1
+    return i === -1 ? Infinity : i
+  }
   return [...places.keys()]
     .map((id) => board.all.get(id))
     .filter((m) => readyToPlay(m) && !board.byMatch[m.id])
-    .sort((x, y) => byKey(order.get(x.id) || [9], order.get(y.id) || [9]))
+    .sort((x, y) => pinned(x) - pinned(y) || byKey(order.get(x.id) || [9], order.get(y.id) || [9]))
     .map((m, i) => ({ m, i }))
 }

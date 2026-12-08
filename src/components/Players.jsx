@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { playerSummaries } from '../lib/players'
 import { formatTime } from '../lib/times'
+import { ordinal, pctText } from '../lib/groups'
 
 // Every player with where they stand. Tap one to highlight them (★) across all tabs.
 // alertsOn / onAlertsChange (viewers only): the Match alerts switch. Leave out to hide it.
@@ -100,7 +101,6 @@ const shortRound = (round) => SHORT_ROUND[round] || round.replace('Round of ', '
 // court, or the court they're on right now
 function statusLines(p, word, { times, courts, live } = {}) {
   const lines = []
-  const ordinal = (n) => ['1st', '2nd', '3rd'][n - 1] || `${n}th`
   // the time and court get their own line, so a narrow phone never cuts them off
   const timeLine = (matchId, opponent) => {
     if (live?.[matchId]) {
@@ -133,7 +133,7 @@ function statusLines(p, word, { times, courts, live } = {}) {
 
   if (p.group) {
     const g = p.group
-    const record = `${g.wins}–${g.losses}`
+    const record = `${g.wins}–${g.losses}${g.pct ? ` · ${pctText(g.pct)} games` : ''}`
     const where = `${word} ${g.name}`
     if (g.champion) lines.push({ text: `🏆 Champion · ${record}`, short: '🏆 Champion', tone: 'champ-line' })
     else if (!g.done) {
@@ -170,8 +170,7 @@ function statusLines(p, word, { times, courts, live } = {}) {
       timeLine(s.matchId)
     }
   }
-  bracket(p.main, '', '')
-  bracket(p.consolation, 'Consolation: ', 'Cons. ')
+  for (const d of p.draws) bracket(d.status, d.label, d.short)
 
   return lines
 }

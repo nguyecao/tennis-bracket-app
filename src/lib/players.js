@@ -1,4 +1,4 @@
-import { BYE, roundName } from './bracket'
+import { BYE, roundName, drawsOf } from './bracket'
 import { isPoolPlay } from './groups'
 
 const isReal = (p) => p && p !== BYE
@@ -23,7 +23,9 @@ function bracketStatus(rounds, name) {
 }
 
 // One summary per player, for the Players tab.
-export function playerSummaries(t, { groups, main, consolation }) {
+export function playerSummaries(t, brackets) {
+  const { groups, main } = brackets
+  const draws = drawsOf(brackets)
   // Everyone in the tournament: seed order when ranked, otherwise A–Z
   const everyone = groups
     ? groups.flatMap((g) => g.players)
@@ -32,8 +34,7 @@ export function playerSummaries(t, { groups, main, consolation }) {
 
   const allMatches = [
     ...(groups || []).flatMap((g) => g.matches),
-    ...(main || []).flat(),
-    ...(consolation || []).flat(),
+    ...draws.flatMap((d) => d.rounds.flat()),
   ].filter((m) => isReal(m.a) && isReal(m.b) && isReal(m.winner))
 
   return names.map((name) => {
@@ -51,6 +52,8 @@ export function playerSummaries(t, { groups, main, consolation }) {
         losses: g.table[place].l,
         done: g.done,
         // group matches still to play: [{ id, opponent }]
+        // flights: share of games won in pool play
+        pct: t.flights ? g.table[place] : null,
         upcoming: g.matches
           .filter((m) => !m.winner && (m.a === name || m.b === name))
           .map((m) => ({ id: m.id, opponent: m.a === name ? m.b : m.a })),
@@ -67,8 +70,15 @@ export function playerSummaries(t, { groups, main, consolation }) {
       wins,
       losses: played.length - wins,
       group,
-      main: bracketStatus(main, name),
-      consolation: bracketStatus(consolation, name),
+      // where they stand in each draw they're in: [{ title, label, short, status }]
+      draws: draws
+        .map((d) => ({
+          // the Main Draw needs no label; others say which: "Consolation: ", "Gold: "
+          label: d.key === 'main' && !brackets.flights ? '' : `${d.title}: `,
+          short: d.key === 'main' && !brackets.flights ? '' : d.key === 'consolation' ? 'Cons. ' : `${d.title}: `,
+          status: bracketStatus(d.rounds, name),
+        }))
+        .filter((d) => d.status),
     }
   })
 }

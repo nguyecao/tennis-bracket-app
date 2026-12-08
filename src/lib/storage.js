@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isTournament } from './bracket'
-import { GROUP_SIZES } from './groups'
+import { GROUP_SIZES, FLIGHT_COUNTS, FLIGHT_SPLITS } from './groups'
 import { MAX_COURTS, MAX_COURT_NAME } from './courts'
 
 // The host's state (names, options, bracket, room code), saved in localStorage.
@@ -16,7 +16,9 @@ const START = {
   consolation: false,
   scoring: false, // enter scores for matches
   scoreTiebreak: false, // use set/game scores to break ties in groups
-  format: 'knockout', // or 'groups'
+  format: 'knockout', // or 'groups', or 'flights' (pool play, then Gold / Silver / Bronze playoffs)
+  flights: 3, // with 'flights': how many playoff brackets (2–4)
+  flightSplit: 'full', // ...and how they're sized (see flightSizes)
   groupSize: 4, // a number, or 'all' for one group
   advance: 2,
   tournament: null,
@@ -40,7 +42,9 @@ function load() {
     const allowed = (value, options, fallback) => (options.includes(value) ? value : fallback)
     saved.mode = allowed(saved.mode, ['shuffle', 'rank'], START.mode)
     saved.entrants = allowed(saved.entrants, ['players', 'teams'], START.entrants)
-    saved.format = allowed(saved.format, ['knockout', 'groups'], START.format)
+    saved.format = allowed(saved.format, ['knockout', 'groups', 'flights'], START.format)
+    saved.flights = allowed(saved.flights, FLIGHT_COUNTS, START.flights)
+    saved.flightSplit = allowed(saved.flightSplit, FLIGHT_SPLITS, START.flightSplit)
     saved.groupSize = allowed(saved.groupSize, [...GROUP_SIZES, 'all'], START.groupSize)
     saved.advance = allowed(saved.advance, [1, 2, 3, 'all'], START.advance)
     saved.consolation = saved.consolation === true

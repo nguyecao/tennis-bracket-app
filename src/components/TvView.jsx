@@ -3,13 +3,13 @@ import { useViewer, roomLink } from '../lib/live'
 import { useTheme, findTheme } from '../lib/theme'
 import { useWakeLock } from '../lib/wakeLock'
 import { BYE, getBrackets } from '../lib/bracket'
-import { groupWord, isPoolPlay } from '../lib/groups'
+import { groupWord, isPoolPlay, pctText } from '../lib/groups'
 import { courtBoard, matchPlaces, shortName } from '../lib/onCourt'
 import { formatDay } from '../lib/dates'
 import { formatTime } from '../lib/times'
 import { onCheer } from '../lib/cheers'
 import { tvPages, progress, stageLine, PAGE_SECONDS } from '../lib/tv'
-import { upNext } from '../lib/upNext'
+import { upNext, whenLabel } from '../lib/upNext'
 import Logo from './Logo'
 import Bracket from './Bracket'
 import { QrCode } from './QrShare'
@@ -215,9 +215,9 @@ function TvBoard({ t, code, status, stuck, clockSkew, settings, theme }) {
                   {next.every((x) => x.suggested) && <small className="tv-next-note">Suggested order</small>}
                 </h2>
                 <ol>
-                  {next.map(({ m, time, court, where, suggested }) => (
+                  {next.map(({ m, time, court, where, queued, suggested }, i) => (
                     <li key={m.id} className={suggested ? 'suggested' : undefined}>
-                      <time>{time ? formatTime(time).replace(/ ?[AP]M$/i, '') : suggested ? 'Ready' : 'Soon'}</time>
+                      <time>{whenLabel({ time, queued, suggested }, i, true)}</time>
                       <div>
                         <b>
                           {shortName(m.a)} <span>vs</span> {shortName(m.b)}
@@ -322,7 +322,9 @@ function TvDraw({ section, title, seedOf, timeFor, waiting = false }) {
 function TvGroups({ t, groups, board, hasMain }) {
   const word = groupWord(t.advance)
   const goOn = hasMain && !isPoolPlay(t.advance) ? t.advance : 0
-  const showSets = !!t.scoring
+  // flights: ranked by share of games won, so that's the column shown (not sets)
+  const showPct = !!t.flights
+  const showSets = !!t.scoring && !showPct
   return (
     <div className={`tv-groups n${groups.length}`}>
       {groups.map((g) => {
@@ -343,6 +345,7 @@ function TvGroups({ t, groups, board, hasMain }) {
                   <th>{t.entrants === 'teams' ? 'Team' : 'Player'}</th>
                   <th>W–L</th>
                   {showSets && <th>Sets</th>}
+                  {showPct && <th>Games</th>}
                 </tr>
               </thead>
               <tbody>
@@ -354,6 +357,7 @@ function TvGroups({ t, groups, board, hasMain }) {
                       {r.w}–{r.l}
                     </td>
                     {showSets && <td>{r.sets > 0 ? `+${r.sets}` : r.sets}</td>}
+                    {showPct && <td>{pctText(r)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -397,7 +401,7 @@ function Ticker({ t, brackets }) {
   const decided = brackets.all.filter((m) => m.winner && m.winner !== BYE && m.a !== BYE && m.b !== BYE)
   const order = useRef(null)
   if (!order.current) {
-    const rank = (m) => (m.id.startsWith('g') ? 0 : m.id.startsWith('c') ? 1 : 2) * 100 + +(/^[mcg](\d+)/.exec(m.id)?.[1] || 0)
+    const rank = (m) => (m.id.startsWith('g') ? 0 : m.id.startsWith('c') ? 1 : 2) * 100 + +(/^[a-z](\d+)/.exec(m.id)?.[1] || 0)
     order.current = [...decided].sort((x, y) => rank(y) - rank(x)).map((m) => m.id)
   } else {
     const fresh = decided.filter((m) => !order.current.includes(m.id)).map((m) => m.id)
@@ -540,18 +544,29 @@ function Fit({ className, max = 2, style, variants, shrink = false, children }) 
   )
 }
 
-// Settings, shown when the mouse moves or a key is pressed; hidden again after a few seconds
+// Settings, shown when the mouse moves or a key is pressed; hidden again 2 seconds after the
+// last activity. They stay while the pointer is over them, or while someone is moving through
+// them with the keyboard; a dropdown just used with the mouse doesn't hold them open.
+const CONTROLS_MS = 2000
 function TvControls({ code, settings, onChange, onExit, t, hostThemeName }) {
   const [shown, setShown] = useState(true)
   const hideTimer = useRef(0)
   const panel = useRef(null)
   useEffect(() => {
+    const hide = () => {
+      const el = panel.current
+      const focus = el?.contains(document.activeElement) ? document.activeElement : null
+      if (el?.matches(':hover') || focus?.matches(':focus-visible')) {
+        hideTimer.current = setTimeout(hide, CONTROLS_MS) // still in use: check again
+        return
+      }
+      focus?.blur() // so the next key press doesn't change a setting nobody can see
+      setShown(false)
+    }
     const wake = () => {
       setShown(true)
       clearTimeout(hideTimer.current)
-      hideTimer.current = setTimeout(() => {
-        if (!panel.current?.contains(document.activeElement)) setShown(false)
-      }, 4000)
+      hideTimer.current = setTimeout(hide, CONTROLS_MS)
     }
     wake()
     window.addEventListener('pointermove', wake)

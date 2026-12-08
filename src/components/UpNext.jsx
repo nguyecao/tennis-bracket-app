@@ -1,14 +1,15 @@
-import { useState } from 'react'
-import { SUGGEST_MODES, suggestMode } from '../lib/upNext'
+import { Fragment, useState } from 'react'
+import { SUGGEST_MODES, suggestMode, whenLabel, UP_NEXT_MAX } from '../lib/upNext'
 import { placeProblem } from '../lib/onCourt'
-import { formatTime } from '../lib/times'
 
 const HIDDEN = 'tennis-bracket-upnext-hidden'
 
 // Host: the Up next list (the same one the TV view shows), with a way to start each match on
 // a court, set its time & court, or drag it onto a court; and when to suggest matches.
+// Matches can be dragged in (the whole card is a drop target, data-upnext) and rows dragged to a
+// new place; a match put here by the host has a × to take it back out.
 // list: from upNext(). host: { start(id, court), schedule(match, where), drag(e, id, el) | null,
-// onSuggest(mode) }.
+// unqueue(id), moveUp(id, position), onSuggest(mode) }.
 export default function UpNextPanel({ t, list, board, words, host, onTv }) {
   const [hidden, setHidden] = useHiddenPref(HIDDEN)
   const mode = suggestMode(t)
@@ -44,7 +45,7 @@ export default function UpNextPanel({ t, list, board, words, host, onTv }) {
       : `No matches are ready right now. A match is ready once both its ${words.many} are known and it has no result yet.`
 
   return (
-    <section className={`upnext-card${hidden ? ' collapsed' : ''}`} aria-label="Up next">
+    <section className={`upnext-card${hidden ? ' collapsed' : ''}`} aria-label="Up next" data-upnext={hidden ? undefined : ''}>
       <div className="upnext-head">
         <h2>Up next</h2>
         {!hidden && onTv && <span className="upnext-note">Also on the TV view</span>}
@@ -60,15 +61,24 @@ export default function UpNextPanel({ t, list, board, words, host, onTv }) {
             <p className="upnext-empty muted">{empty}</p>
           ) : (
             <ol className="upnext-list">
-              {list.map(({ m, time, court, where, suggested }) => {
+              {list.map((x, i) => {
+                const { m, court, where, queued, suggested } = x
                 const go = courts.length ? target(m, court) : null
                 return (
+                  <Fragment key={m.id}>
+                  {onTv && i === UP_NEXT_MAX && (
+                    <li className="upnext-tv-cut" aria-hidden="true">
+                      Not on the TV yet
+                    </li>
+                  )}
                   <li
-                    key={m.id}
+                    data-upnext-row=""
+                    data-match-id={m.id}
                     className={`upnext-row${suggested ? ' suggested' : ''}${host.drag ? ' draggable' : ''}`}
+                    title={host.drag ? 'Drag to change the order, or onto a court to start it' : undefined}
                     onPointerDown={host.drag ? (e) => !e.target.closest('button') && host.drag(e, m.id, e.currentTarget.querySelector('.upnext-match')) : undefined}
                   >
-                    <span className="upnext-when">{time ? formatTime(time) : suggested ? 'Ready' : 'Soon'}</span>
+                    <span className="upnext-when">{whenLabel(x, i)}</span>
                     <span className="upnext-match">
                       <b>
                         {m.a} <span className="muted">vs</span> {m.b}
@@ -90,12 +100,27 @@ export default function UpNextPanel({ t, list, board, words, host, onTv }) {
                       <button className="text-button" onClick={() => host.schedule(m, where)}>
                         {courts.length ? 'Time & court' : 'Time'}
                       </button>
+                      <span className="upnext-order">
+                      {i > 0 && (
+                        // no dragging on a touch screen: move a row up one place instead
+                        <button className="upnext-up touch-only" onClick={() => host.moveUp(m.id, i)} aria-label={`Move ${m.a} vs ${m.b} up`} title="Move up">
+                          ↑
+                        </button>
+                      )}
+                      {queued && (
+                        <button className="upnext-remove" onClick={() => host.unqueue(m.id)} aria-label={`Take ${m.a} vs ${m.b} out of Up next`} title="Take it out of Up next">
+                          ×
+                        </button>
+                      )}
+                      </span>
                     </span>
                   </li>
+                  </Fragment>
                 )
               })}
             </ol>
           )}
+          {host.drag && <p className="upnext-hint mouse-only">Drag a match here to put it next, or drag the rows to change the order.</p>}
           <label className="upnext-setting">
             Suggest matches
             <select value={mode} onChange={(e) => host.onSuggest(e.target.value)}>

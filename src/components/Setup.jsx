@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { parseNames, nameError } from '../lib/names'
-import { planGroups, GROUP_SIZES, RECOMMENDED_GROUP_SIZE, MAX_SINGLE_GROUP } from '../lib/groups'
+import { planGroups, GROUP_SIZES, RECOMMENDED_GROUP_SIZE, MAX_SINGLE_GROUP, FLIGHT_COUNTS, FLIGHT_NAMES, flightSizes } from '../lib/groups'
 import JoinRoom from './JoinRoom'
 import Preview from './Preview'
 import { today, isDay } from '../lib/dates'
@@ -14,7 +14,9 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
   const { name, date, text, mode, consolation, scoring, scoreTiebreak, format, groupSize, advance } = state
   const names = parseNames(text)
   const w = entrantWords(state.entrants)
-  const groupInfo = format === 'groups' ? describeGroups(names.length, groupSize, advance, w) : null
+  const flights = format === 'flights'
+  const groupInfo =
+    format === 'groups' ? describeGroups(names.length, groupSize, advance, w) : flights ? describeFlights(names.length, groupSize, state.flights, state.flightSplit, w) : null
   const error = nameError(names) || groupInfo?.error || ''
   const ready = !error
 
@@ -144,6 +146,12 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
               />
               Group stage, then knockout
             </label>
+            <label>
+              <input type="radio" checked={flights} onChange={() => update({ format: 'flights' })} />
+              <span>
+                Pool play, then flights <span className="muted">(Gold, Silver, Bronze playoffs)</span>
+              </span>
+            </label>
 
             <Reveal open={format === 'groups'}>
               <div className="group-options">
@@ -179,12 +187,56 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
                     <option value="all">Everyone (pool play for seeding)</option>
                   </select>
                 </label>
-                {groupInfo?.summary && names.length >= 2 && <p className="muted">{groupInfo.summary}</p>}
+                {format === 'groups' && groupInfo?.summary && names.length >= 2 && <p className="muted">{groupInfo.summary}</p>}
+              </div>
+            </Reveal>
+
+            {/* College club style: pools, then everyone into Gold / Silver / Bronze by % of games won */}
+            <Reveal open={flights}>
+              <div className="group-options">
+                <label>
+                  Pool size
+                  <select
+                    value={groupSize}
+                    onChange={(e) =>
+                      update({ groupSize: e.target.value === 'all' ? 'all' : Number(e.target.value) })
+                    }
+                  >
+                    {GROUP_SIZES.map((n) => (
+                      <option key={n} value={n}>
+                        Up to {n} {w.many}{n === RECOMMENDED_GROUP_SIZE ? ' (recommended)' : ''}
+                      </option>
+                    ))}
+                    <option value="all">One pool (everyone plays everyone)</option>
+                  </select>
+                </label>
+                <label>
+                  Playoff brackets
+                  <select value={state.flights} onChange={(e) => update({ flights: Number(e.target.value) })}>
+                    {FLIGHT_COUNTS.map((n) => (
+                      <option key={n} value={n}>
+                        {n}: {FLIGHT_NAMES.slice(0, n).join(', ')}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {names.length >= state.flights * 2 && (
+                  <label>
+                    Bracket sizes
+                    <select value={state.flightSplit} onChange={(e) => update({ flightSplit: e.target.value })}>
+                      <option value="full">Full brackets, best first ({flightSizes(names.length, state.flights, 'full').join(' · ')})</option>
+                      <option value="even">As even as possible ({flightSizes(names.length, state.flights, 'even').join(' · ')})</option>
+                    </select>
+                  </label>
+                )}
+                {flights && groupInfo?.summary && <p className="muted">{groupInfo.summary}</p>}
               </div>
             </Reveal>
           </div>
 
           <div className="options">
+            {/* Flights: every team already plays on, so no Consolation; and the ranking needs scores */}
+            {!flights && (
             <label>
               <input
                 type="checkbox"
@@ -193,14 +245,19 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
               />
               Include consolation bracket
             </label>
+            )}
             <label>
               <input
                 type="checkbox"
-                checked={scoring}
+                checked={scoring || flights}
+                disabled={flights}
                 onChange={(e) => update({ scoring: e.target.checked })}
               />
               <span>
-                Keep score <span className="muted">(enter set scores for each match)</span>
+                Keep score{' '}
+                <span className="muted">
+                  {flights ? '(always on here: pools are ranked by the share of games won)' : '(enter set scores for each match)'}
+                </span>
               </span>
             </label>
             <Reveal open={scoring && format === 'groups'}>
@@ -326,6 +383,29 @@ function Reveal({ open, children }) {
       <div>{children}</div>
     </div>
   )
+}
+
+// Plain-English summary of pool play then flights, or what's wrong with it
+function describeFlights(count, size, flights, split, w) {
+  if (count < 2) return null
+  if (count < flights * 2)
+    return {
+      error: `${flights} playoff brackets need at least ${flights * 2} ${w.many} (2 in each). Choose fewer brackets.`,
+    }
+  const { groups, smallest, largest } = planGroups(count, size)
+  if (groups === 1 && count > MAX_SINGLE_GROUP)
+    return {
+      error: `One pool works for up to ${MAX_SINGLE_GROUP} ${w.many} (that's already ${(MAX_SINGLE_GROUP * (MAX_SINGLE_GROUP - 1)) / 2} matches). Choose a pool size instead.`,
+    }
+  const pools =
+    groups === 1 ? `1 pool of ${count}` : smallest === largest ? `${groups} pools of ${smallest}` : `${groups} pools of ${smallest}–${largest}`
+  const matchesEach = smallest === largest ? `${largest - 1}` : `${smallest - 1}–${largest - 1}`
+  const sizes = flightSizes(count, flights, split)
+    .map((n, f) => `${FLIGHT_NAMES[f]} ${n}`)
+    .join(' · ')
+  return {
+    summary: `${pools} · each ${w.one} plays ${matchesEach} pool matches. Then everyone goes on, ranked by share of games won: ${sizes}.`,
+  }
 }
 
 // Plain-English summary of the group setup, or an error if the groups are too small.

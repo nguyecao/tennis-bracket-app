@@ -1,6 +1,7 @@
-// Who has won each event so far: the Main Draw (or a pure round robin) and the Consolation.
+// Who has won each event so far: the Main Draw (or a pure round robin) and the Consolation, or
+// each flight (Gold, Silver...).
 // Shared by the champion celebration and the host's "confirm the champion" check.
-import { BYE, getBrackets } from './bracket'
+import { BYE, getBrackets, drawsOf } from './bracket'
 import { roundRobinChampion } from './groups'
 
 // Each: { key, event, label, name, opponent, score }
@@ -20,6 +21,11 @@ export function champions(t, brackets = getBrackets(t)) {
       // the final's score, written from the champion's side
       score: final.score?.map(([a, b]) => (final.winner === final.b ? `${b}–${a}` : `${a}–${b}`)).join('  '),
     })
+  }
+  if (brackets.flights) {
+    // "wins the Gold bracket"; the celebration says "Gold Champion"
+    for (const d of drawsOf(brackets)) fromFinal(d.key, `${d.title} bracket`, `${d.title} Champion`, d.rounds)
+    return out
   }
   if (main) fromFinal('main', 'Main Draw', 'Champion', main)
   else if (groups) {

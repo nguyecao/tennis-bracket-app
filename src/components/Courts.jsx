@@ -4,6 +4,7 @@ import Modal from './Modal'
 import { MAX_COURTS, MAX_COURT_NAME, nextCourtName } from '../lib/courts'
 import { courtListProblem, elapsed, placeProblem, shortName } from '../lib/onCourt'
 import { formatTime } from '../lib/times'
+import { whenLabel } from '../lib/upNext'
 import { BYE } from '../lib/bracket'
 
 // The Courts panel above the draw: every court, and the match on it right now.
@@ -408,9 +409,14 @@ export function CourtsEditor({ t, board, onSave, onClose }) {
 // check(matchId, court): why it can't go there, or null. describe(matchId, court): the hint
 // shown while dragging. onDrop(matchId, court). onBegin(): the drag started; returns true if it
 // put up the courts pop-up (CourtDock), so the window doesn't scroll up under it. onEnd().
-export function useCourtDrag({ check, describe, onDrop, onBegin, onEnd }) {
+// Dragging a match (host, with a mouse) onto a court or into Up next. Drop targets are marked in
+// the page: a court tile or pop-up court has data-court; an Up next list has data-upnext, and its
+// rows data-upnext-row (the drop position is worked out from where the pointer is among them).
+// A target is { court } or { upNext: position }. check(id, target) returns why it can't go there
+// (or null), describe(id, target) the label shown while over it, idle the label elsewhere.
+export function useMatchDrag({ check, describe, onDrop, onBegin, onEnd, idle = 'Drop on a court' }) {
   const latest = useRef(null)
-  latest.current = { check, describe, onDrop, onBegin, onEnd }
+  latest.current = { check, describe, onDrop, onBegin, onEnd, idle }
   const stop = useRef(null)
   useEffect(() => () => stop.current?.(), [])
 
@@ -419,25 +425,44 @@ export function useCourtDrag({ check, describe, onDrop, onBegin, onEnd }) {
     const x0 = e.clientX
     const y0 = e.clientY
     let drag = null // { ghost, tag, offX, offY } once the pointer has moved far enough
-    let over = null // the court tile under the pointer
+    let over = null // the drop target under the pointer (a court, or an Up next list)
+    let mark = null // the Up next row the drop line is drawn at
     let pointer = { x: x0, y: y0 }
     let frame = 0
     let docked = false // the courts pop-up is up
 
-    const findCourt = () => {
+    const unmark = () => {
+      mark?.classList.remove('drop-before', 'drop-after')
+      mark = null
+    }
+    const findTarget = () => {
       // the ghost ignores the pointer, so this finds what's underneath it
-      const el = document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-court]')
+      const el = document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-court], [data-upnext]')
       if (el !== over) {
         over?.classList.remove('drop-ok', 'drop-no')
         over = el
       }
-      const court = over?.dataset.court
-      const problem = court ? latest.current.check(matchId, court) : null
-      over?.classList.toggle('drop-ok', !!court && !problem)
+      unmark()
+      let target = null
+      if (over?.dataset.court != null) target = { court: over.dataset.court }
+      else if (over) {
+        // Up next: the drop goes before the first row whose middle is below the pointer
+        const rows = [...over.querySelectorAll('[data-upnext-row]')]
+        const at = rows.filter((r) => {
+          const b = r.getBoundingClientRect()
+          return b.top + b.height / 2 < pointer.y
+        }).length
+        target = { upNext: at }
+        mark = rows[at] || rows[rows.length - 1] || null
+        mark?.classList.add(rows[at] ? 'drop-before' : 'drop-after')
+      }
+      const problem = target ? latest.current.check(matchId, target) : null
+      over?.classList.toggle('drop-ok', !!target && !problem)
       over?.classList.toggle('drop-no', !!problem)
-      drag.tag.textContent = court ? problem || latest.current.describe(matchId, court) : 'Drop on a court'
+      if (problem) unmark()
+      drag.tag.textContent = target ? problem || latest.current.describe(matchId, target) : latest.current.idle
       drag.tag.classList.toggle('no', !!problem)
-      return court && !problem ? court : null
+      return target && !problem ? target : null
     }
     const place = () => {
       // Over the courts pop-up, the match shrinks and sits below the pointer, so the small
@@ -449,15 +474,15 @@ export function useCourtDrag({ check, describe, onDrop, onBegin, onEnd }) {
         : `translate(${pointer.x - drag.offX}px, ${pointer.y - drag.offY}px) rotate(-2deg)`
       drag.tag.style.transform = `translate(${pointer.x + 14}px, ${pointer.y + 18}px)`
     }
-    // Near the top or bottom of the window: scroll, so the courts can be reached from far down the draw
+    // Near the top or bottom of the window: scroll, so the targets can be reached from far down the draw
     const scroll = () => {
       const edge = 70
-      // with the pop-up up, its courts are the target at the top: only scroll down
+      // with the pop-up up, it's the target at the top: only scroll down
       const speed =
         pointer.y < edge && !docked ? -(edge - pointer.y) / 3 : pointer.y > innerHeight - edge ? (pointer.y - innerHeight + edge) / 3 : 0
       if (speed) {
         window.scrollBy(0, Math.max(-24, Math.min(24, speed)))
-        findCourt()
+        findTarget()
       }
       frame = requestAnimationFrame(scroll)
     }
@@ -466,6 +491,7 @@ export function useCourtDrag({ check, describe, onDrop, onBegin, onEnd }) {
       const ghost = source.cloneNode(true)
       ghost.removeAttribute('data-match')
       ghost.removeAttribute('data-court')
+      ghost.removeAttribute('data-upnext-row')
       ghost.querySelectorAll('.match-time, .score-bar').forEach((x) => x.remove())
       ghost.classList.add('court-ghost')
       ghost.classList.remove('glow')
@@ -489,7 +515,7 @@ export function useCourtDrag({ check, describe, onDrop, onBegin, onEnd }) {
       }
       ev.preventDefault()
       place()
-      findCourt()
+      findTarget()
     }
     const finish = (drop) => {
       window.removeEventListener('pointermove', move)
@@ -501,6 +527,7 @@ export function useCourtDrag({ check, describe, onDrop, onBegin, onEnd }) {
       if (!drag) return
       cancelAnimationFrame(frame)
       over?.classList.remove('drop-ok', 'drop-no')
+      unmark()
       drag.ghost.remove()
       drag.tag.remove()
       source.classList.remove('court-drag-source')
@@ -518,7 +545,7 @@ export function useCourtDrag({ check, describe, onDrop, onBegin, onEnd }) {
     const up = (ev) => {
       if (!drag) return finish(null)
       pointer = { x: ev.clientX, y: ev.clientY }
-      finish(findCourt())
+      finish(findTarget())
     }
     const cancel = () => finish(null)
     const key = (ev) => {
@@ -536,11 +563,15 @@ export function useCourtDrag({ check, describe, onDrop, onBegin, onEnd }) {
   }
 }
 
-// While dragging a match with the Courts panel out of sight: the courts in a small pop-up at the
-// top of the window, to drop it on. Each court works like its tile in the panel (data-court).
-export function CourtDock({ courts, board }) {
+// While dragging a match with the Courts panel or the Up next panel out of sight: a small pop-up
+// at the top of the window to drop it on. Each court works like its tile in the panel
+// (data-court); the Up next list works like the panel's (data-upnext). courts: [] to leave the
+// courts out; upNext: the list to show, or null to leave it out.
+export function CourtDock({ courts, board, upNext = null }) {
   return createPortal(
     <div className="court-dock" role="presentation">
+      {courts.length > 0 && (
+      <div className="court-dock-part">
       <p className="court-dock-title">Drop on a court</p>
       <div className="court-dock-list">
         {courts.map((court) => {
@@ -559,6 +590,25 @@ export function CourtDock({ courts, board }) {
           )
         })}
       </div>
+      </div>
+      )}
+      {upNext && (
+        <div className="court-dock-part upnext-dock" data-upnext="">
+          <p className="court-dock-title">Drop in Up next</p>
+          {upNext.length === 0 ? (
+            <p className="upnext-dock-empty">Nothing in Up next yet</p>
+          ) : (
+            <ol className="upnext-dock-list">
+              {upNext.map((x, i) => (
+                <li key={x.m.id} data-upnext-row="" className={x.suggested ? 'suggested' : undefined}>
+                  <span>{whenLabel(x, i, true)}</span>
+                  {shortName(x.m.a)} v {shortName(x.m.b)}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
     </div>,
     document.body,
   )

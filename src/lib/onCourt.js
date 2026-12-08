@@ -3,22 +3,21 @@
 // Saved in the tournament as
 //   playing:     { [matchId]: since }  when the match went on court (host's clock, ms)
 //   matchCourts: { [matchId]: court }  its court (the same field the Time & court editor sets)
-import { BYE, readyToPlay, roundName } from './bracket'
+import { BYE, readyToPlay, roundName, drawsOf } from './bracket'
 import { groupWord } from './groups'
 import { MAX_COURTS, MAX_COURT_NAME } from './courts'
 
 // Where each match sits, e.g. "Quarterfinals" or "Group A · Round 2", in the order the
-// tournament shows them (groups, then Main Draw, then Consolation)
+// tournament shows them (groups, then Main Draw, then Consolation; or the flights: "Gold Final")
 export function matchPlaces(brackets, advance) {
   const places = new Map()
   const word = groupWord(advance)
   for (const g of brackets.groups || [])
     g.rounds.forEach((pairs, r) => pairs.forEach((m) => places.set(m.id, `${word} ${g.name} · Round ${r + 1}`)))
-  for (const [rounds, prefix] of [
-    [brackets.main, ''],
-    [brackets.consolation, 'Consolation '],
-  ])
-    for (const matches of rounds || []) for (const m of matches) places.set(m.id, `${prefix}${roundName(matches.length)}`)
+  for (const d of drawsOf(brackets)) {
+    const prefix = d.key === 'main' && !brackets.flights ? '' : `${d.title} `
+    for (const matches of d.rounds) for (const m of matches) places.set(m.id, `${prefix}${roundName(matches.length)}`)
+  }
   return places
 }
 

@@ -8,7 +8,9 @@ import { BYE } from '../lib/bracket'
 // where: e.g. "Quarterfinals" or "Group A · Round 2", shown under the players.
 // start (optional, a match ready to play): { problem(court), onStart({ time, court }) } to put it
 // on the chosen court now (saving the time too).
-export default function TimeEditor({ match, value, courts = [], where, start, onSave, onClose }) {
+// upNext (optional): { queued, onToggle() } to put the match in Up next or take it out (the way to
+// do it without dragging, e.g. on a phone).
+export default function TimeEditor({ match, value, courts = [], where, start, upNext, onSave, onClose }) {
   const [time, setTime] = useState(value?.time || '')
   const [court, setCourt] = useState(value?.court || '')
   const name = (p) => (p && p !== BYE ? p : 'TBD')
@@ -61,6 +63,11 @@ export default function TimeEditor({ match, value, courts = [], where, start, on
           </button>
           <span className="muted">{!court ? 'Pick a court first' : start.problem(court) || 'Shows it as live to everyone'}</span>
         </div>
+      )}
+      {upNext && (
+        <button className="text-button upnext-toggle" onClick={upNext.onToggle}>
+          {upNext.queued ? 'Take out of Up next' : 'Put in Up next'}
+        </button>
       )}
       {isSet && (
         <button className="text-button remove-time" onClick={() => onSave({ time: '', court: '' })}>

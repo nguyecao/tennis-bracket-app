@@ -51,6 +51,7 @@ export default function Preview({ state, update, names, onGenerate }) {
   const shown = withSetup(t, state)
   const w = entrantWords(state.entrants)
   const groups = t.format === 'groups'
+  const groupWord = t.advance === 'all' ? 'pool' : 'group'
 
   const name = (p) => (p === BYE ? 'Bye' : p)
   const describe = (item) =>
@@ -84,7 +85,8 @@ export default function Preview({ state, update, names, onGenerate }) {
   const courts = shown.courts.length
   const summary = [
     `${count} ${count === 1 ? w.one : w.many}`,
-    groups && `${t.groups.length} ${t.groups.length === 1 ? 'group' : 'groups'}`,
+    groups && `${t.groups.length} ${t.advance === 'all' ? (t.groups.length === 1 ? 'pool' : 'pools') : t.groups.length === 1 ? 'group' : 'groups'}`,
+    shown.flights && `${shown.flights} playoff brackets`,
     courts && `${courts} ${courts === 1 ? 'court' : 'courts'}`,
   ]
     .filter(Boolean)
@@ -119,13 +121,13 @@ export default function Preview({ state, update, names, onGenerate }) {
             {/* Mouse: drag. Phones: tap one, then another. */}
             <span className="wide-only">
               {groups
-                ? `Drag a ${w.one} onto another to swap them, within a group or between groups.`
+                ? `Drag a ${w.one} onto another to swap them, within a ${groupWord} or between ${groupWord}s.`
                 : `Drag a ${w.one} onto another to swap them, or move a whole match by its handle ⠿.`}{' '}
               You can also click one, then another.
             </span>
             <span className="narrow-only">
               {groups
-                ? `Tap a ${w.one}, then another, to swap them (within a group or between groups).`
+                ? `Tap a ${w.one}, then another, to swap them (within a ${groupWord} or between ${groupWord}s).`
                 : `Tap a ${w.one}, then another, to swap them. Tap a match's handle ⠿, then another match, to move it.`}
             </span>{' '}
             Tap “+ Time” to schedule a match.

@@ -1,8 +1,8 @@
 // Download the tournament as a printable PDF: a traditional tennis draw sheet for the
 // Main Draw (and Consolation), plus group tables and results. It's a snapshot of the
 // bracket at the moment you tap Download. jsPDF is loaded only when needed.
-import { BYE, getBrackets, roundName } from './bracket'
-import { groupWord, isPoolPlay } from './groups'
+import { BYE, getBrackets, roundName, drawsOf } from './bracket'
+import { groupWord, isPoolPlay, pctText } from './groups'
 import { formatDay, isDay, dayFromTimestamp } from './dates'
 import { formatTime } from './times'
 
@@ -48,8 +48,8 @@ export async function downloadPdf(t, { name, accent }) {
         : 'Group Stage'
     drawGroups(doc, b.groups, t, stage, newPage, sched)
   }
-  if (b.main) drawDraw(doc, b.main, { title: 'Main Draw', seedOf, labels: b.labels, color, newPage, sched })
-  if (b.consolation) drawDraw(doc, b.consolation, { title: 'Consolation', seedOf: () => null, color, newPage, sched })
+  for (const d of drawsOf(b))
+    drawDraw(doc, d.rounds, { title: d.title, seedOf: d.key === 'consolation' ? () => null : seedOf, labels: d.labels, color, newPage, sched })
 
   // Header and footer on every page
   const saved = new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -214,7 +214,7 @@ function scoreText(m) {
 function drawGroups(doc, groups, t, stage, newPage, sched) {
   const word = groupWord(t.advance)
   const pools = isPoolPlay(t.advance)
-  const diffs = t.scoring && t.scoreTiebreak
+  const diffs = t.scoring && t.scoreTiebreak && !t.flights
   const colGap = 24
   const blockW = (PAGE.w - 2 * M - colGap) / 2
   const line = 12.5
@@ -229,12 +229,12 @@ function drawGroups(doc, groups, t, stage, newPage, sched) {
       pageTop = newPage(stage)
       y = pageTop
     }
-    pair.forEach((g, k) => drawGroup(doc, g, M + k * (blockW + colGap), y, blockW, { word, pools, diffs, advance: t.advance, line, teams: t.entrants === 'teams', sched }))
+    pair.forEach((g, k) => drawGroup(doc, g, M + k * (blockW + colGap), y, blockW, { word, pools, diffs, pct: !!t.flights, advance: t.advance, line, teams: t.entrants === 'teams', sched }))
     y += h
   }
 }
 
-function drawGroup(doc, g, x, y, w, { word, pools, diffs, advance, line, teams, sched }) {
+function drawGroup(doc, g, x, y, w, { word, pools, diffs, pct, advance, line, teams, sched }) {
   doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(...INK)
   doc.text(`${word} ${g.name}`, x, y + 10)
   doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GREY)
@@ -242,7 +242,7 @@ function drawGroup(doc, g, x, y, w, { word, pools, diffs, advance, line, teams, 
 
   // Standings
   // Columns on the right, each [label, width]; numbers are right-aligned at each column's edge
-  const cols = diffs ? [['W', 22], ['L', 22], ['Sets', 34], ['Games', 40]] : [['W', 22], ['L', 22]]
+  const cols = pct ? [['W', 22], ['L', 22], ['Games', 40]] : diffs ? [['W', 22], ['L', 22], ['Sets', 34], ['Games', 40]] : [['W', 22], ['L', 22]]
   const rightEdges = []
   for (let k = cols.length - 1, edge = x + w; k >= 0; edge -= cols[k][1], k--) rightEdges[k] = edge
   let ty = y + 26
@@ -261,7 +261,7 @@ function drawGroup(doc, g, x, y, w, { word, pools, diffs, advance, line, teams, 
     const nameRoom = rightEdges[0] - cols[0][1] - (x + 16)
     doc.text(fitName(doc, clean(r.name), nameRoom), x + 16, ty)
     doc.setFont('helvetica', 'normal')
-    const values = diffs ? [r.w, r.l, signed(r.sets), signed(r.games)] : [r.w, r.l]
+    const values = pct ? [r.w, r.l, pctText(r)] : diffs ? [r.w, r.l, signed(r.sets), signed(r.games)] : [r.w, r.l]
     values.forEach((v, k) => doc.text(String(v), rightEdges[k], ty, { align: 'right' }))
   })
   if (g.done && !pools && advance < g.players.length) {

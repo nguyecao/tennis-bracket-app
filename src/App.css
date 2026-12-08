@@ -2338,7 +2338,7 @@ button.match-time:hover, button.match-time:focus-visible { background: color-mix
 }
 .preview-foot button.big { width: auto; padding-inline: 2rem; }
 /* The draw's own sections sit flat inside the preview */
-.preview-draw .card { margin: 0 0 1.25rem; padding: 0; border: 0; border-radius: 0; background: none; }
+.preview-draw .card { margin: 0 0 1.25rem; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; } /* flat inside the preview card (no shadow between stacked draws) */
 .preview-draw .card h2 { font-size: 1.1rem; }
 .preview-draw .title-row { margin-bottom: 1rem; }
 @media (max-width: 600px) {
@@ -2887,7 +2887,8 @@ html.tv-idle, html.tv-idle * { cursor: none !important; }
 .tv-top .logo { font-size: calc(2 * var(--u)); flex: none; }
 .tv-top .logo-net { font-size: calc(0.6 * var(--u)); }
 .tv-title { flex: 1; min-width: 0; }
-.tv-title h1 { margin: 0; font: 700 calc(2.5 * var(--u)) / 1.1 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* line height with room below the baseline: overflow is hidden (for the …), which would cut off g, q, y */
+.tv-title h1 { margin: 0; padding-bottom: 0.08em; font: 700 calc(2.5 * var(--u)) / 1.2 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tv-title p { margin: calc(0.3 * var(--u)) 0 0; font-size: calc(1 * var(--u)); opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tv-clock { text-align: right; flex: none; }
 .tv-clock b { display: block; font: 700 calc(2.1 * var(--u)) / 1 Inter, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -3085,4 +3086,73 @@ html.tv-mode .match-alert { display: none; }
   .upnext-row { grid-template-columns: 4.2rem minmax(0, 1fr); }
   .upnext-actions { grid-column: 1 / -1; justify-content: flex-start; }
   .upnext-match b { white-space: normal; }
+}
+
+/* Up next as a drop target (dragging a match in, or a row to a new place) */
+.upnext-card.drop-ok { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.upnext-card.drop-no { outline: 2px dashed var(--live); outline-offset: -2px; }
+.upnext-row, .upnext-dock-list li { position: relative; }
+/* the line where the dragged match will go */
+.upnext-row.drop-before::before, .upnext-row.drop-after::after,
+.upnext-dock-list li.drop-before::before, .upnext-dock-list li.drop-after::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--accent); pointer-events: none;
+}
+.upnext-row.drop-before::before { top: -0.4rem; }
+.upnext-row.drop-after::after { bottom: -0.4rem; }
+.upnext-dock-list li.drop-before::before { top: 0; }
+.upnext-dock-list li.drop-after::after { bottom: 0; }
+/* rows past what the TV shows */
+.upnext-tv-cut { margin: 0.35rem 0 -0.15rem 0.2rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); list-style: none; }
+.upnext-tv-cut ~ .upnext-row { opacity: 0.85; }
+.upnext-remove { border: 0; padding: 0 0.35rem; font-size: 1.25rem; line-height: 1; color: var(--muted); background: none; }
+.upnext-remove:hover, .upnext-remove:focus-visible { color: var(--live); }
+.upnext-hint { display: none; margin: 0.7rem 0 0; font-size: 0.82rem; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) {
+  .upnext-hint { display: block; }
+}
+.upnext-hint .mouse-only { display: inline; }
+
+/* The drag pop-up: courts and/or Up next side by side */
+.court-dock { display: flex; gap: 1.1rem; align-items: flex-start; }
+.court-dock-part + .court-dock-part { padding-left: 1.1rem; border-left: 1px solid var(--rule); }
+.upnext-dock { min-width: 14rem; max-width: 20rem; border-radius: 8px; padding: 0 0.2rem 0.2rem; }
+.upnext-dock.drop-ok { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 2px dashed var(--accent); }
+.upnext-dock.drop-no { outline: 2px dashed var(--live); }
+.upnext-dock-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; max-height: 40vh; overflow-y: auto; }
+.upnext-dock-list li { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.3rem 0.5rem; border-radius: 6px; background: var(--tint-2); font-size: 0.8rem; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upnext-dock-list li.suggested { background: transparent; box-shadow: inset 0 0 0 1px var(--rule-2); }
+.upnext-dock-list li span { flex: none; min-width: 2.6rem; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
+.upnext-dock-list li.suggested span { color: var(--muted); }
+.upnext-dock-empty { margin: 0.3rem 0; padding: 0.6rem; border: 1px dashed var(--rule-2); border-radius: 6px; font-size: 0.8rem; color: var(--muted); }
+.upnext-up { border: 1px solid var(--rule-2); padding: 0.1rem 0.5rem; font-size: 0.95rem; line-height: 1.2; color: var(--ink); background: none; }
+.upnext-toggle { display: block; margin: 0.9rem 0 0.6rem; padding-left: 0; }
+.upnext-order { display: inline-flex; align-items: center; gap: 0.3rem; }
+.upnext-order:empty { display: none; }
+
+/* Pool play then flights: the overall ranking and the playoff bracket each place goes to */
+.playoff-seeding { margin-top: 1.5rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); }
+.playoff-seeding h3 { margin: 0 0 0.25rem; font: 700 1.15rem/1.2 var(--serif); color: var(--heading); }
+.playoff-seeding > p { margin: 0 0 0.75rem; font-size: 0.9rem; }
+.seeding-table { max-width: 40rem; }
+.seeding-table .num-col { width: 3.6rem; }
+.seeding-table th:nth-child(1), .seeding-table td:nth-child(1) { width: 2.4rem; }
+.seeding-table .flight-col { width: 6rem; text-align: right; }
+.seeding-table tr.flight-start td { border-top: 2px solid var(--rule-2); }
+.flight-chip { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; color: #1b1b1b; }
+.flight-main { background: #e6c35c; }
+.flight-silver { background: #cfd4da; }
+.flight-bronze { background: #d39a6a; }
+.flight-copper { background: #c98a63; color: #fff; }
+
+/* Up next rows share one set of columns (subgrid), so Start / Time & court / the order buttons
+   line up from row to row whatever each row has (a ×, an "All courts in use" note, or the ↑ that
+   only touch screens show). Phones keep the stacked layout above. */
+@media (min-width: 641px) {
+  .upnext-list { grid-template-columns: 5.2rem minmax(0, 1fr) auto auto auto; column-gap: 0.9rem; }
+  .upnext-row { grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .upnext-tv-cut { grid-column: 1 / -1; }
+  .upnext-actions { display: contents; }
+  .upnext-actions > .start-court, .upnext-actions > .busy { grid-column: 3; justify-self: start; }
+  .upnext-actions > .text-button { grid-column: 4; justify-self: start; }
+  .upnext-actions > .upnext-order { grid-column: 5; }
 }

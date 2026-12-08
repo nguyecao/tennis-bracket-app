@@ -1,5 +1,5 @@
 // TV view: what goes on the big screen, page by page. Pure functions, no React.
-import { BYE, roundName } from './bracket'
+import { BYE, roundName, drawsOf } from './bracket'
 import { isPoolPlay, groupWord } from './groups'
 
 export const MAX_TALL = 4 // most matches stacked in one column before a draw is split into sections
@@ -75,7 +75,24 @@ export function tvPages(t, brackets) {
     }
   }
 
-  if (main) {
+  if (brackets.flights) {
+    // Each flight's pages once pool play is done (before then nobody knows who's in which).
+    // A flight that's finished leaves the rotation while others are still playing.
+    if (groupsDone) {
+      const all = drawsOf(brackets)
+      const live = all.filter((d) => !finished(d.rounds))
+      for (const d of live.length ? live : all)
+        bracketSections(d.rounds, d.labels).forEach((s) =>
+          pages.push({
+            key: `${d.key}-${s.part}-${s.parts}`,
+            label: [d.title, sectionName(s.part, s.parts)].filter(Boolean).join(' · '),
+            kind: 'draw',
+            title: d.title,
+            section: s,
+          })
+        )
+    }
+  } else if (main) {
     const mainSections = bracketSections(main, labels)
     // During the group stage, only a draw that fits on one page is worth showing (as a preview)
     const showMain = groupsDone || !groups || mainSections.length === 1
@@ -134,6 +151,16 @@ export function stageLine(t, brackets) {
     return isPoolPlay(t.advance) ? 'Pool Play' : groups.length === 1 ? 'Round Robin' : 'Group Stage'
   }
   if (!main) return ''
+  if (brackets.flights) {
+    // the round each flight is on: "Gold Final · Silver Semifinals"
+    const on = drawsOf(brackets)
+      .map((d) => {
+        const r = d.rounds.findIndex((ms) => ms.some((m) => !m.winner))
+        return r === -1 ? null : `${d.title} ${roundName(d.rounds[r].length)}`
+      })
+      .filter(Boolean)
+    return on.length ? on.join(' · ') : 'Complete'
+  }
   const r = main.findIndex((ms) => ms.some((m) => !m.winner))
   if (r !== -1) return roundName(main[r].length)
   const c = brackets.consolation?.findIndex((ms) => ms.some((m) => !m.winner)) ?? -1
