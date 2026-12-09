@@ -24,6 +24,7 @@ const START = {
   tournament: null,
   draft: null, // the setup preview's draw: { key, seed, t, original } (see Preview.jsx)
   room: null,
+  roomSince: 0, // when we went live with room (Date.now()); of two hosts on one code, the later keeps it
   lastRoom: null, // the code last used to go live, suggested again next time
   cheers: true, // viewers can send cheers while live
 }
@@ -51,6 +52,7 @@ function load() {
     saved.scoring = saved.scoring === true
     saved.scoreTiebreak = saved.scoreTiebreak === true
     if (typeof saved.room !== 'string') saved.room = null
+    if (!Number.isFinite(saved.roomSince) || saved.roomSince < 0) saved.roomSince = 0
     const d = saved.draft
     if (!d || typeof d.key !== 'string' || typeof d.seed !== 'number' || !isTournament(d.t) || !isTournament(d.original))
       saved.draft = null

@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import { SUGGEST_MODES, suggestMode, whenLabel, UP_NEXT_MAX } from '../lib/upNext'
 import { placeProblem } from '../lib/onCourt'
+import { PanelReveal } from './Courts'
 
 const HIDDEN = 'tennis-bracket-upnext-hidden'
 
@@ -48,15 +49,14 @@ export default function UpNextPanel({ t, list, board, words, host, onTv }) {
     <section className={`upnext-card${hidden ? ' collapsed' : ''}`} aria-label="Up next" data-upnext={hidden ? undefined : ''}>
       <div className="upnext-head">
         <h2>Up next</h2>
-        {!hidden && onTv && <span className="upnext-note">Also on the TV view</span>}
+        {!hidden && onTv && <span className="upnext-note fade-in">Also on the TV view</span>}
         <span className="upnext-head-actions">
           <button className="courts-toggle" aria-expanded={!hidden} onClick={() => setHidden(!hidden)}>
             {hidden ? 'Show' : 'Hide'}
           </button>
         </span>
       </div>
-      {!hidden && (
-        <>
+      <PanelReveal open={!hidden}>
           {list.length === 0 ? (
             <p className="upnext-empty muted">{empty}</p>
           ) : (
@@ -131,8 +131,7 @@ export default function UpNextPanel({ t, list, board, words, host, onTv }) {
               ))}
             </select>
           </label>
-        </>
-      )}
+      </PanelReveal>
     </section>
   )
 }

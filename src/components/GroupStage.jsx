@@ -182,10 +182,16 @@ function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followe
   const rowRef = useRowSlide(table.map((r) => r.name).join('|'))
 
   // Swap a still-tied player with the one above/below, saving the new order for this group
-  function move(i, dir) {
+  function swap(e, i, dir) {
     const order = table.map((r) => r.name)
     ;[order[i], order[i + dir]] = [order[i + dir], order[i]]
     onReorder(group.index, order)
+    // A player moved to the end of their tie has this arrow switched off, which would drop
+    // keyboard focus to the page: hand it to the row's other arrow instead
+    const button = e.currentTarget
+    requestAnimationFrame(() => {
+      if (button.disabled) button.parentElement?.querySelector('button:not(:disabled)')?.focus()
+    })
   }
   // Ties only matter once every match in the group is played. The host can reorder tied
   // players with the arrows; once they have, everyone sees plain positions instead of "=".
@@ -222,8 +228,14 @@ function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followe
         </span>
       </div>
 
-      {group.openTie && onReorder && (
-        <p className="tie-note">{w.Many} marked = are still tied. Use ▲▼ to set their order.</p>
+      {/* Kept in the page while hidden so it can slide open and closed, easing the table and
+          matches below into place instead of making them jump */}
+      {onReorder && (
+        <div className={`tie-reveal${group.openTie ? ' open' : ''}`} inert={!group.openTie}>
+          <div>
+            <p className="tie-note">{w.Many} marked = are still tied. Use ▲▼ to set their order.</p>
+          </div>
+        </div>
       )}
 
       <table className="standings">
@@ -278,7 +290,7 @@ function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followe
                     <button
                       aria-label={`Move ${r.name} up`}
                       disabled={!tiedWith(i, i - 1)}
-                      onClick={() => move(i, -1)}
+                      onClick={(e) => swap(e, i, -1)}
                     >
                       ▲
                     </button>
@@ -289,7 +301,7 @@ function GroupCard({ group, w, advance, word, onPick, onReorder, seedOf, followe
                     <button
                       aria-label={`Move ${r.name} down`}
                       disabled={!tiedWith(i, i + 1)}
-                      onClick={() => move(i, 1)}
+                      onClick={(e) => swap(e, i, 1)}
                     >
                       ▼
                     </button>

@@ -103,15 +103,25 @@ export function courtListProblem(rows) {
   return null
 }
 
-// "Alcaraz vs de Minaur": surnames are enough on a court; teams and one-word names stay whole
+// "Alcaraz vs de Minaur": surnames are enough on a court; teams and one-word names stay whole.
+// Looks like a team: "Smith & Jones", "OSU A" (a short code like OSU), "Club 2", "Team B"
 export function shortName(name) {
   if (!name || name === BYE) return name
   const parts = name.trim().split(/\s+/)
   if (parts.length < 2 || /[&/+]| and /i.test(name)) return name
+  if (parts.some((p) => /^[A-Z]{2,}\d*$/.test(p))) return name
+  if (/^([a-z]|\d+|[ivx]+|jr\.?|sr\.?)$/i.test(parts[parts.length - 1])) return name
   // keep "de Minaur", "van de Zandschulp", "Del Potro"
   let i = parts.length - 1
   while (i > 1 && /^(de|da|del|della|di|du|van|von|der|den|la|le|st\.?|mac|ter)$/i.test(parts[i - 1])) i--
   return parts.slice(i).join(' ')
+}
+
+// Both sides of a match, short, unless that makes them look the same: then their full names
+export function shortNames(a, b) {
+  const x = shortName(a)
+  const y = shortName(b)
+  return x && y && x.toLowerCase() === y.toLowerCase() ? [a, b] : [x, y]
 }
 
 // How long a match has been on, e.g. "18 min" or "1 h 05" (null for under a minute)

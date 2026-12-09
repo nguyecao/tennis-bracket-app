@@ -36,7 +36,7 @@ export default function Host({ startAtHome = false }) {
   // Going live remembers the code, so Go live suggests it next time. forget: the code was
   // taken by someone else, so don't suggest it again.
   const changeRoom = (room, { forget = false } = {}) =>
-    update(room ? { room, lastRoom: room } : { room: null, ...(forget && { lastRoom: null }) })
+    update(room ? { room, lastRoom: room, roomSince: Date.now() } : { room: null, roomSince: 0, ...(forget && { lastRoom: null }) })
 
   // Start the tournament from the setup page's preview (arranged and scheduled as the host left it)
   function start(t) {
@@ -123,6 +123,7 @@ export default function Host({ startAtHome = false }) {
           <div className="action-group">
           <LiveControls
             room={state.room}
+            roomSince={state.roomSince}
             lastRoom={state.lastRoom}
             tournament={tournament}
             theme={theme.id}

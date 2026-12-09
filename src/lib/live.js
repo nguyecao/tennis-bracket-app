@@ -65,10 +65,72 @@ export async function claimCode(code, signal) {
     const abort = () => finish('aborted')
     const timer = setTimeout(() => finish('error'), CLAIM_TIMEOUT_MS)
     signal?.addEventListener('abort', abort)
-    p.on('open', () => finish('ok'))
+    // The server gave us the code. It should refuse a code that's in use, but don't count on it:
+    // if another host answers on it, it's taken (see probeRoom). Our own check reaches us.
+    p.on('open', async () => {
+      const self = Math.random().toString(36).slice(2)
+      const answer = (conn) => conn.metadata?.probe === 1 && answerAs(conn, { host: self })
+      p.on('connection', answer)
+      const found = await probeRoom(code, { host: self, ask: 1 }, signal)
+      p.off('connection', answer)
+      finish(found.other ? 'taken' : 'ok')
+    })
     p.on('error', (err) => finish(err?.type === 'unavailable-id' ? 'taken' : 'error'))
   })
 }
+
+// Is another host live with this code? Connects to the room the way a viewer would, but says
+// it's a check (metadata.probe), and the host answers { probe: 1, host, since } instead of
+// sending the bracket. Never trusts the room server alone: it may not stop two browsers from
+// holding the same code (e.g. one rejoining after it was closed without Stop sharing).
+// me: { host, since } of a host asking about its own room, or { host, ask: 1 } from the Go live
+// box (just asking: the host answering never gives way to it).
+// Resolves { other: { host, since } } when another host answers, else {} (nobody there, our own
+// room answered, or no answer in time: the server then decides).
+const PROBE_MS = 6000
+async function probeRoom(code, me, signal) {
+  const options = await peerOptions()
+  if (signal?.aborted) return {}
+  return new Promise((resolve) => {
+    const p = new Peer(options)
+    let done = false
+    const finish = (result) => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+      // in a moment: the host hangs up first, after its answer (see answerAs)
+      setTimeout(() => p.destroy(), 1000)
+      resolve(result)
+    }
+    const abort = () => finish({})
+    const timer = setTimeout(abort, PROBE_MS)
+    signal?.addEventListener('abort', abort)
+    p.on('open', () => {
+      const c = p.connect(PREFIX + code, { reliable: true, metadata: { probe: 1, ...me } })
+      c.on('data', (m) => {
+        if (m?.probe === 1) finish(me && m.host === me.host ? {} : { other: { host: String(m.host), since: Number(m.since) || 0 } })
+        // a host from before this check existed sends the bracket: it can't give way, so it keeps the code
+        else if (isMessage(m)) finish({ other: { host: '', since: Infinity } })
+      })
+    })
+    // peer-unavailable: nobody holds the code. Anything else: we can't tell.
+    p.on('error', abort)
+  })
+}
+
+// Answer a check (see probeRoom) with who we are, then hang up
+function answerAs(conn, me) {
+  conn.on('open', () => {
+    conn.send({ probe: 1, ...me })
+    setTimeout(() => conn.close(), 1000)
+  })
+  conn.on('error', () => {})
+}
+
+// Two hosts on one code: the one that went live with it last keeps it (it was live while the
+// other was away). Same moment: the higher host id, so both sides agree on the same answer.
+const keepsCode = (a, b) => a.since > b.since || (a.since === b.since && a.host > b.host)
 
 // Refused because the code is held: after a refresh (or a phone that slept) that's usually our
 // own old connection, which the server can keep for up to ~90 s, so keep retrying. Refused this
@@ -113,22 +175,61 @@ const isMessage = (m) =>
 // can send back is a cheer, so only the host can change results.
 // status: 'off', 'connecting', 'live', 'elsewhere' (another tab of this browser is hosting it),
 // or 'taken' (someone else holds the code; pick a new one).
-export function useHost(code, tournament, theme, cheers = true, scoring = null) {
+// since: when this host went live with the code (Date.now()), so that of two hosts on one
+// code, the one that went live last keeps it (see keepsCode). 0 if not known.
+const CHECK_MS = 60000 // while live, how often to check no other host is live with our code
+export function useHost(code, tournament, theme, cheers = true, scoring = null, since = 0) {
   const [status, setStatus] = useState('off')
   const [viewers, setViewers] = useState(0)
   const conns = useRef([])
   const latest = useRef(null)
   latest.current = { tournament, theme, cheers, scoring }
+  const sinceRef = useRef(since)
+  sinceRef.current = since
 
   useEffect(() => {
     if (!code) return
-    let peer, timer
+    let peer, timer, check
     let stopped = false
     let stopRelayRetry = () => {}
     let refusedSince = null // when the server first refused the code (in this run of refusals)
     const sync = () => setViewers(conns.current.length)
     let local = null // the same-browser channel (see localChannel)
     let beat = 0
+    const me = () => ({ host: session, since: sinceRef.current })
+    const session = Math.random().toString(36).slice(2) // tells our own room apart from another host's
+
+    // Another host went live with this code after us: close the room; the host picks a new code
+    const giveUp = () => {
+      if (stopped) return
+      stopped = true
+      clearTimeout(timer)
+      clearInterval(check)
+      peer?.destroy()
+      setStatus('taken')
+    }
+    // Ask the room whether another host is live with the code; give up if it keeps it.
+    // Resolves true if we gave up. (If we keep it, the other host gives way when it hears from us.)
+    let probing = false // one check at a time (refusals while reconnecting can come every few seconds)
+    const lostCode = async () => {
+      if (probing) return stopped
+      probing = true
+      const found = await probeRoom(code, me())
+      probing = false
+      if (found.other && keepsCode(found.other, me())) giveUp()
+      return stopped
+    }
+    // Someone checking the room (see probeRoom): say who we are, and give way if they keep it
+    // (A check from the Go live box is only asking: we never give way to it.)
+    const answerProbe = (conn) => {
+      const them = conn.metadata
+      answerAs(conn, me())
+      if (them.ask || !them.host || them.host === session) return
+      conn.on('open', () => {
+        // after a moment, so our answer gets there before the room closes
+        if (keepsCode({ host: String(them.host), since: Number(them.since) || 0 }, me())) setTimeout(giveUp, 500)
+      })
+    }
 
     // A viewer's cheer: check it, show it here, and pass it on to everyone else
     const onCheerFrom = (conn, allowance, m) => {
@@ -182,13 +283,20 @@ export function useHost(code, tournament, theme, cheers = true, scoring = null) 
       // Just claimed in the Go live box: use that peer, already open, instead of a new one
       const ready = claimed.get(code)
       claimed.delete(code)
-      const p = (peer = ready && !ready.destroyed ? ready : new Peer(PREFIX + code, await peerOptions()))
+      const fresh = ready && !ready.destroyed
+      const p = (peer = fresh ? ready : new Peer(PREFIX + code, await peerOptions()))
       if (stopped) return p.destroy()
       stopRelayRetry()
       stopRelayRetry = keepTryingRelay(p)
       const opened = () => {
         refusedSince = null
         setStatus('live')
+        // Coming back to a room (reopened or refreshed): the server gave us the code, but it may
+        // have let another host in with it while we were away. Check now (the Go live box just
+        // did for a new code), and every so often while live.
+        if (!fresh) lostCode()
+        clearInterval(check)
+        check = setInterval(() => p.open && !stopped && lostCode(), CHECK_MS)
       }
       if (p.open) opened()
       p.on('open', opened)
@@ -196,12 +304,11 @@ export function useHost(code, tournament, theme, cheers = true, scoring = null) 
       p.on('error', (err) => {
         if (err?.type === 'unavailable-id') {
           refusedSince ??= Date.now()
-          if (Date.now() - refusedSince > TAKEN_MS) {
-            stopped = true // stop retrying; the host picks a new code
-            p.destroy()
-            setStatus('taken')
-            return
-          }
+          // stop retrying; the host picks a new code
+          if (Date.now() - refusedSince > TAKEN_MS) return giveUp()
+          // Usually our own old connection, still held by the server (see TAKEN_MS). But if
+          // another host answers, it went live with the code while we were away: give up now.
+          lostCode()
         }
         // Fatal errors destroy the peer (e.g. the code is still held from a refresh):
         // start over in a few seconds. Other errors only affect one viewer.
@@ -213,6 +320,7 @@ export function useHost(code, tournament, theme, cheers = true, scoring = null) 
         })
       })
       p.on('connection', (conn) => {
+        if (conn.metadata?.probe === 1) return answerProbe(conn)
         // A viewer's cheer: check it, show it here, and pass it on to everyone else.
         // Each viewer has their own allowance, so nobody can flood the room.
         const allowance = viewerAllowance()
@@ -256,6 +364,7 @@ export function useHost(code, tournament, theme, cheers = true, scoring = null) 
     return () => {
       stopped = true
       clearTimeout(timer)
+      clearInterval(check)
       ctrl.abort()
       release?.()
       stopRelayRetry()

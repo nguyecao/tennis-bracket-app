@@ -1081,6 +1081,19 @@ button.resume {
   color: var(--ink);
   background: color-mix(in srgb, var(--accent) 12%, var(--card));
 }
+/* A group's "still tied" note slides open and closed, so the table and matches below glide
+   into place. Same approach as Setup's .reveal: the row grows from 0fr to 1fr. */
+.tie-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.3s ease, opacity 0.2s ease;
+}
+.tie-reveal.open { grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.3s ease, opacity 0.25s ease 0.08s; }
+/* The gap below the note lives inside the part that grows, so it opens and closes with it */
+.tie-reveal > div { display: flow-root; min-height: 0; overflow: clip; }
+.tie-reveal .tie-note { margin: 0 0 0.5rem; animation: none; }
+@media (prefers-reduced-motion: reduce) { .tie-reveal, .tie-reveal.open { transition: none; } }
 .notice-bar.own-room { color: var(--on-page); background: var(--page-tint); }
 
 /* ---------- Highlighted players (★) ---------- */
@@ -2451,7 +2464,27 @@ body.arrange-dragging, body.arrange-dragging * { cursor: grabbing !important; }
   padding: 1.1rem 1.25rem 1.25rem;
   margin: 0 0 1.5rem;
 }
+.courts-card, .upnext-card { transition: padding-bottom 0.3s ease; }
 .courts-card.collapsed, .upnext-card.collapsed { padding-bottom: 1.1rem; }
+/* A panel's body slides open and closed (the row grows from 0fr to 1fr), so the panels and
+   draw below glide into place. Once closed it's hidden, so its courts stop animating. */
+.panel-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 0.3s ease, opacity 0.2s ease, visibility 0s 0.3s;
+}
+.panel-reveal.open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows 0.3s ease, opacity 0.25s ease 0.08s, visibility 0s; }
+/* flow-root keeps the body's top margin inside the part that grows. Clipped only while
+   closed or sliding (.moving), so a court's glow and drop outline show in full once open. */
+.panel-reveal > div { display: flow-root; min-height: 0; min-width: 0; }
+.panel-reveal:not(.open) > div, .panel-reveal.moving > div { overflow: clip; }
+.courts-head .fade-in, .upnext-head .fade-in { animation: fade-in 0.25s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .courts-card, .upnext-card, .panel-reveal, .panel-reveal.open { transition: none; }
+  .courts-head .fade-in, .upnext-head .fade-in { animation: none; }
+}
 .courts-head, .upnext-head { display: flex; align-items: center; gap: 0.25rem 0.75rem; flex-wrap: wrap; }
 .courts-head h2, .upnext-head h2 { margin: 0; font-size: 1.25rem; color: var(--heading); }
 .courts-count, .upnext-note { font-size: 0.85rem; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; }
@@ -2590,16 +2623,20 @@ body.court-dragging, body.court-dragging * { cursor: grabbing !important; user-s
   left: 0;
   z-index: 301;
   pointer-events: none;
-  max-width: 260px;
+  max-width: 300px;
   padding: 0.3rem 0.55rem;
   border-radius: 6px;
   background: #1b2a22;
   color: #fff;
   font-size: 0.8rem;
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.3;
+  /* full names: wrap rather than cut off, but no more than three lines */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .court-drag-tag.no { background: var(--live); }
 
@@ -2688,10 +2725,14 @@ body.court-dragging, body.court-dragging * { cursor: grabbing !important; user-s
 }
 .court-dock-title { margin: 0 0 0.45rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .court-dock-list { display: flex; flex-wrap: wrap; gap: 0.5rem; max-height: 40vh; overflow-y: auto; }
-.ct-mini { display: flex; flex-direction: column; align-items: center; width: 4.6rem; padding: 0.3rem 0.2rem; border-radius: 8px; text-align: center; }
+.ct-mini { display: flex; flex-direction: column; align-items: center; width: 6.5rem; padding: 0.3rem 0.2rem; border-radius: 8px; text-align: center; }
 .ct-mini b { max-width: 100%; margin-top: 0.25rem; font-size: 0.75rem; color: var(--heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-mini small { max-width: 100%; font-size: 0.66rem; font-weight: 600; color: var(--link); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-mini.live small { color: var(--live); }
+/* Full names in the pop-up, one per line, wrapping up to two lines each */
+.ct-mini-names { display: grid; gap: 0.05rem; white-space: normal !important; line-height: 1.2; }
+.ct-mini-names > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ct-mini-names i { font-style: normal; font-weight: 500; color: var(--muted); }
 .ct-mini-court { position: relative; display: block; width: 2.4rem; height: 3.6rem; border-radius: 5px; background: var(--surface-pattern), var(--surface); overflow: hidden; }
 .ct-mini.open .ct-mini-court { opacity: 0.6; }
 .ct-mini-court .l { position: absolute; border: 0 solid rgba(255, 255, 255, 0.85); }
@@ -3123,7 +3164,10 @@ html.tv-mode .match-alert { display: none; }
 .upnext-dock.drop-ok { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 2px dashed var(--accent); }
 .upnext-dock.drop-no { outline: 2px dashed var(--live); }
 .upnext-dock-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; max-height: 40vh; overflow-y: auto; }
-.upnext-dock-list li { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.3rem 0.5rem; border-radius: 6px; background: var(--tint-2); font-size: 0.8rem; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upnext-dock-list li { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.3rem 0.5rem; border-radius: 6px; background: var(--tint-2); font-size: 0.8rem; font-weight: 600; color: var(--ink); }
+/* full names, wrapping up to two lines */
+.upnext-dock-list li b { min-width: 0; font-weight: inherit; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.upnext-dock-list li b i { font-style: normal; font-weight: 500; color: var(--muted); }
 .upnext-dock-list li.suggested { background: transparent; box-shadow: inset 0 0 0 1px var(--rule-2); }
 .upnext-dock-list li span { flex: none; min-width: 2.6rem; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
 .upnext-dock-list li.suggested span { color: var(--muted); }

@@ -10,8 +10,9 @@ import { TvSetup, TvIcon } from './TvSetup'
 // Host side of a live room: Go live / room status / Copy link / Cheers on-off / Stop sharing.
 // cheers: whether viewers may send cheers (the host can switch it off).
 // scoring: the match whose score box the host has open (viewers hold that match's alerts).
-export default function LiveControls({ room, lastRoom = null, tournament, theme, onRoomChange, cheers = true, onCheersChange, scoring = null }) {
-  const { status, viewers, sendCheer } = useHost(room, tournament, theme, cheers, scoring)
+// roomSince: when this host went live with room (see useHost).
+export default function LiveControls({ room, roomSince = 0, lastRoom = null, tournament, theme, onRoomChange, cheers = true, onCheersChange, scoring = null }) {
+  const { status, viewers, sendCheer } = useHost(room, tournament, theme, cheers, scoring, roomSince)
   const [tvOpen, setTvOpen] = useState(false)
 
   // While this tab is hosting a room, keep the screen awake so viewers don't lose
@@ -180,7 +181,7 @@ function GoLiveBox({ takenCode, lastCode, onClose, onLive }) {
     >
       {takenCode && (
         <p className="code-notice" role="alert">
-          Your room code <b>{takenCode}</b> was taken while you were away. Pick a new code.
+          Another device went live with room code <b>{takenCode}</b> while you were away, so your room was closed. Pick a new code to go live again.
         </p>
       )}
       <p className="muted code-help">Viewers join with this code or your link. Keep this one or type your own.</p>

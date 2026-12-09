@@ -4,7 +4,7 @@ import { useTheme, findTheme } from '../lib/theme'
 import { useWakeLock } from '../lib/wakeLock'
 import { BYE, getBrackets } from '../lib/bracket'
 import { groupWord, isPoolPlay, pctText } from '../lib/groups'
-import { courtBoard, matchPlaces, shortName } from '../lib/onCourt'
+import { courtBoard, matchPlaces, shortNames } from '../lib/onCourt'
 import { formatDay } from '../lib/dates'
 import { formatTime } from '../lib/times'
 import { onCheer } from '../lib/cheers'
@@ -220,7 +220,7 @@ function TvBoard({ t, code, status, stuck, clockSkew, settings, theme }) {
                       <time>{whenLabel({ time, queued, suggested }, i, true)}</time>
                       <div>
                         <b>
-                          {shortName(m.a)} <span>vs</span> {shortName(m.b)}
+                          {shortNames(m.a, m.b)[0]} <span>vs</span> {shortNames(m.a, m.b)[1]}
                         </b>
                         <small>{[where, court].filter(Boolean).join(' · ')}</small>
                       </div>
@@ -367,7 +367,7 @@ function TvGroups({ t, groups, board, hasMain }) {
                 <>
                   <span className="tv-group-live">Live · {board.byMatch[live.id]}</span>
                   <span>
-                    <b>{shortName(live.a)}</b> v <b>{shortName(live.b)}</b>
+                    <b>{shortNames(live.a, live.b)[0]}</b> v <b>{shortNames(live.a, live.b)[1]}</b>
                   </span>
                 </>
               ) : timed ? (
@@ -377,7 +377,7 @@ function TvGroups({ t, groups, board, hasMain }) {
                     {t.matchCourts?.[timed.id] ? ` · ${t.matchCourts[timed.id]}` : ''}
                   </span>
                   <span>
-                    <b>{shortName(timed.a)}</b> v <b>{shortName(timed.b)}</b>
+                    <b>{shortNames(timed.a, timed.b)[0]}</b> v <b>{shortNames(timed.a, timed.b)[1]}</b>
                   </span>
                 </>
               ) : g.done ? (

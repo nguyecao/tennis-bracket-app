@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Modal from './Modal'
 import { MAX_COURTS, MAX_COURT_NAME, nextCourtName } from '../lib/courts'
-import { courtListProblem, elapsed, placeProblem, shortName } from '../lib/onCourt'
+import { courtListProblem, elapsed, placeProblem, shortNames } from '../lib/onCourt'
 import { formatTime } from '../lib/times'
 import { whenLabel } from '../lib/upNext'
 import { BYE } from '../lib/bracket'
@@ -39,7 +39,7 @@ export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden, 
         {!still && (
         <span className="courts-actions">
           {host && !hidden && (
-            <button className="courts-toggle" onClick={host.onEdit}>
+            <button className="courts-toggle fade-in" onClick={host.onEdit}>
               Edit
             </button>
           )}
@@ -49,7 +49,7 @@ export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden, 
         </span>
         )}
       </div>
-      {!hidden && (
+      <PanelReveal open={!hidden}>
         <div className="courts-grid">
           {courts.map((court) => {
             const on = board.byCourt.get(court)
@@ -71,8 +71,30 @@ export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden, 
             )
           })}
         </div>
-      )}
+      </PanelReveal>
     </section>
+  )
+}
+
+// A panel's body that slides open and closed, so whatever is below glides along with it.
+// It stays in the page while closed (0 tall, and inert: nothing in it can be clicked or focused).
+// Clipped only while closed or sliding, so a court's glow isn't cut off once it's open.
+export function PanelReveal({ open, children }) {
+  const [moving, setMoving] = useState(false)
+  const first = useRef(true)
+  useLayoutEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    setMoving(true)
+    const timer = setTimeout(() => setMoving(false), 350) // a little past the 0.3 s slide
+    return () => clearTimeout(timer)
+  }, [open])
+  return (
+    <div className={`panel-reveal${open ? ' open' : ''}${moving ? ' moving' : ''}`} inert={!open}>
+      <div>{children}</div>
+    </div>
   )
 }
 
@@ -80,7 +102,7 @@ function Court({ court, on, where, planned, plannedWhere, followed, seedFor, now
   const m = on?.match
   const time = m && elapsed(on.since, now)
   // Surnames fit on a court; if both players share one, use their full names
-  const short = m && (shortName(m.a) === shortName(m.b) ? [m.a, m.b] : [shortName(m.a), shortName(m.b)])
+  const short = m && shortNames(m.a, m.b)
   const label = m
     ? `${court}: ${m.a} vs ${m.b}, ${where || 'live'}${time ? `, on for ${time}` : ''}`
     : `${court}: open${planned ? `, next ${planned.a && planned.b ? `${planned.a} vs ${planned.b}` : plannedWhere}` : ''}`
@@ -157,7 +179,7 @@ function Court({ court, on, where, planned, plannedWhere, followed, seedFor, now
           </>
         ) : planned ? (
           // players not known yet (e.g. a semifinal): say which match instead
-          <span>Next: {planned.a && planned.b ? `${shortName(planned.a)} v ${shortName(planned.b)}` : plannedWhere}</span>
+          <span>Next: {planned.a && planned.b ? shortNames(planned.a, planned.b).join(' v ') : plannedWhere}</span>
         ) : (
           <span>&nbsp;</span>
         )}
@@ -239,7 +261,7 @@ export function CourtSheet({ court, t, board, ready, places, words, now, onPlace
                     <span className="mini-court" aria-hidden="true" />
                     <span className="opt-name">{c}</span>
                     <small className={there ? 'busy' : 'free'}>
-                      {there ? `In use · ${shortName(there.a)} vs ${shortName(there.b)}` : 'Open'}
+                      {there ? `In use · ${shortNames(there.a, there.b).join(' vs ')}` : 'Open'}
                     </small>
                   </button>
                 )
@@ -341,7 +363,7 @@ export function CourtsEditor({ t, board, onSave, onClose }) {
               return (
                 <li key={r.key} className="court-confirm" role="alert">
                   <p>
-                    <strong>{r.from}</strong> has a match on right now ({shortName(live.a)} vs {shortName(live.b)}).
+                    <strong>{r.from}</strong> has a match on right now ({shortNames(live.a, live.b).join(' vs ')}).
                     Removing it takes the match off.
                   </p>
                   <span className="court-confirm-actions">
@@ -585,7 +607,17 @@ export function CourtDock({ courts, board, upNext = null }) {
                 <span className="net" />
               </span>
               <b>{court}</b>
-              <small>{m ? `${shortName(m.a)} v ${shortName(m.b)}` : 'Open'}</small>
+              {/* full names, one per line: short ones can look alike ("OSU A" and "PSU A") */}
+              {m ? (
+                <small className="ct-mini-names">
+                  <span>{m.a}</span>
+                  <span>
+                    <i>v</i> {m.b}
+                  </span>
+                </small>
+              ) : (
+                <small>Open</small>
+              )}
             </div>
           )
         })}
@@ -602,7 +634,9 @@ export function CourtDock({ courts, board, upNext = null }) {
               {upNext.map((x, i) => (
                 <li key={x.m.id} data-upnext-row="" className={x.suggested ? 'suggested' : undefined}>
                   <span>{whenLabel(x, i, true)}</span>
-                  {shortName(x.m.a)} v {shortName(x.m.b)}
+                  <b>
+                    {x.m.a} <i>v</i> {x.m.b}
+                  </b>
                 </li>
               ))}
             </ol>

@@ -12,7 +12,7 @@ import Celebration, { useCelebrations } from './Celebration'
 import { AlertStack, useAlertsSetting, useMatchAlerts } from './MatchAlerts'
 import { isPoolPlay, groupWord } from '../lib/groups'
 import { entrantWords } from '../lib/entrants'
-import { courtBoard, matchPlaces, placeProblem, shortName } from '../lib/onCourt'
+import { courtBoard, matchPlaces, placeProblem } from '../lib/onCourt'
 import UpNextPanel from './UpNext'
 import { upNext, playOrder, byKey, queueWith, queueWithout, UP_NEXT_HOST_MAX } from '../lib/upNext'
 import { CourtDock, CourtsPanel, CourtSheet, CourtsEditor, useMatchDrag, useCourtsHidden, useNow } from './Courts'
@@ -97,7 +97,7 @@ export default function Tournament({
   const describe = (id, court) => {
     const m = board.all.get(id)
     const moving = board.byMatch[id]
-    return `${moving ? 'Move' : 'Put'} ${shortName(m.a)} vs ${shortName(m.b)} ${moving ? 'to' : 'on'} ${court}`
+    return `${moving ? 'Move' : 'Put'} ${m.a} vs ${m.b} ${moving ? 'to' : 'on'} ${court}`
   }
   const place = (id, court) => {
     hostCourts.place(id, court)
@@ -141,7 +141,7 @@ export default function Tournament({
       // where it ends up: the rows above the drop point, not counting itself
       const pos = nextList.slice(0, target.upNext).filter((x) => x.m.id !== id).length
       const moving = nextList.some((x) => x.m.id === id)
-      return `${moving ? 'Move' : 'Put'} ${shortName(m.a)} vs ${shortName(m.b)} ${pos === 0 ? 'first' : `at #${pos + 1}`} in Up next`
+      return `${moving ? 'Move' : 'Put'} ${m.a} vs ${m.b} ${pos === 0 ? 'first' : `at #${pos + 1}`} in Up next`
     },
     onDrop: (id, target) => (target.court != null ? place(id, target.court) : queueAt(id, target.upNext)),
     onBegin: () => {
@@ -624,11 +624,11 @@ function showAndGlow(el, { always = false } = {}) {
 let glowTimer = 0
 
 // A court's tile in the Courts panel (null while the panel is hidden)
-const courtTile = (court) => court && document.querySelector(`.courts-card [data-court="${CSS.escape(court)}"]`)
+const courtTile = (court) => court && document.querySelector(`.courts-card:not(.collapsed) [data-court="${CSS.escape(court)}"]`)
 
 // Enough of the Courts panel's courts on screen to drop a match on (not hidden, not scrolled away)
 function courtsInView() {
-  const grid = document.querySelector('.courts-card .courts-grid')
+  const grid = document.querySelector('.courts-card:not(.collapsed) .courts-grid')
   if (!grid) return false
   const r = grid.getBoundingClientRect()
   return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= Math.min(120, r.height)
@@ -645,7 +645,7 @@ function upNextInView() {
 // After a match goes into Up next: light up its row if it's on screen
 function glowUpNext(matchId) {
   setTimeout(() => {
-    const row = document.querySelector(`.upnext-card [data-upnext-row][data-match-id="${CSS.escape(matchId)}"]`)
+    const row = document.querySelector(`.upnext-card:not(.collapsed) [data-upnext-row][data-match-id="${CSS.escape(matchId)}"]`)
     const r = row?.getBoundingClientRect()
     if (r && r.bottom > 0 && r.top < innerHeight) showAndGlow(row)
   }, 0)
