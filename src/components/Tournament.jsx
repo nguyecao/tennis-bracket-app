@@ -15,7 +15,7 @@ import { entrantWords } from '../lib/entrants'
 import { courtBoard, matchPlaces, placeProblem } from '../lib/onCourt'
 import UpNextPanel from './UpNext'
 import { upNext, playOrder, byKey, queueWith, queueWithout, UP_NEXT_HOST_MAX } from '../lib/upNext'
-import { CourtDock, CourtsPanel, CourtSheet, CourtsEditor, useMatchDrag, useCourtsHidden, useNow } from './Courts'
+import { CourtDock, CourtsPanel, CourtSheet, CourtsEditor, useMatchDrag, useNow, usePanelsHidden } from './Courts'
 
 // Tabs: [Group Stage] · Main Draw · Players. Leave out onPick / onReorder for a read-only (viewer) view.
 // defaultName: shown when the tournament has no name (depends on the theme).
@@ -88,8 +88,8 @@ export default function Tournament({
   const board = courtBoard(t, brackets)
   const places = matchPlaces(brackets, t.advance)
   const hostCourts = onCourt && !preview ? onCourt : null
-  const [courtsHidden, setCourtsHidden] = useCourtsHidden()
   const showCourts = courts.length > 0 && !preview
+  const [panelsHidden, setPanelsHidden] = usePanelsHidden() // Courts and Up next, folded away together
   const now = useNow(clockSkew, board.byCourt.size > 0) // ticks only while a match is on
   const [sheet, setSheet] = useState(null) // the court whose menu is open (host)
   const [editingCourts, setEditingCourts] = useState(false)
@@ -145,9 +145,11 @@ export default function Tournament({
     },
     onDrop: (id, target) => (target.court != null ? place(id, target.court) : queueAt(id, target.upNext)),
     onBegin: () => {
-      const parts = { courts: showCourts && !courtsInView(), upNext: showUpNext && !upNextInView() }
-      setDock(parts.courts || parts.upNext ? parts : null)
-      return !!(parts.courts || parts.upNext)
+      // Either one out of sight brings up the pop-up, and it always has both (they share a card,
+      // so the host shouldn't find the courts there but have to scroll back for Up next)
+      const needed = (showCourts && !courtsInView()) || (showUpNext && !upNextInView())
+      setDock(needed ? { courts: showCourts, upNext: showUpNext } : null)
+      return needed
     },
     onEnd: () => setDock(null),
     idle: dragTargets.length ? `Drop on ${dragTargets.join(' or in ')}` : 'Drop on a court',
@@ -223,7 +225,7 @@ export default function Tournament({
   useEffect(() => {
     if (!focus || focus.n === openedWith.current) return
     // A court change: light up the court, if the panel is open (else the match, below)
-    const tile = focus.court ? courtTile(focus.court) : focus.courts ? document.querySelector('.courts-card') : null
+    const tile = focus.court ? courtTile(focus.court) : focus.courts ? document.querySelector('.panels') : null
     if (tile) {
       showAndGlow(tile)
       return
@@ -369,6 +371,16 @@ export default function Tournament({
       </div>
       )}
 
+      {/* Courts and Up next share one card: side by side on wide screens (the courts part as wide
+          as its courts need, up to about 60%), stacked on narrow ones. One button hides both. */}
+      {(showCourts || showUpNext) && (
+      <div
+        className={`panels${showCourts && showUpNext ? ' pair' : ''}${panelsHidden ? ' collapsed' : ''}`}
+        style={{ '--courts': courts.length }}
+      >
+        <button className="courts-toggle panels-toggle" aria-expanded={!panelsHidden} onClick={() => setPanelsHidden(!panelsHidden)}>
+          {panelsHidden ? 'Show' : 'Hide'}
+        </button>
       {showCourts && (
         <CourtsPanel
           t={t}
@@ -377,8 +389,7 @@ export default function Tournament({
           followed={followed}
           seedFor={seedFor}
           now={now}
-          hidden={courtsHidden}
-          onHiddenChange={setCourtsHidden}
+          hidden={panelsHidden}
           host={
             hostCourts && {
               onOpen: setSheet,
@@ -400,6 +411,7 @@ export default function Tournament({
           board={board}
           words={words}
           onTv={!!shareRoom}
+          hidden={panelsHidden}
           host={{
             start: place,
             schedule: (match, where) => setTiming({ match, where }),
@@ -409,6 +421,8 @@ export default function Tournament({
             onSuggest,
           }}
         />
+      )}
+      </div>
       )}
 
       {/* Content fades and slides in from the side of the tab you picked */}
@@ -571,7 +585,7 @@ export default function Tournament({
           onSave={(rows) => {
             hostCourts.editCourts(rows)
             setEditingCourts(false)
-            if (rows.length) setCourtsHidden(false) // show the courts that were just added
+            if (rows.length) setPanelsHidden(false) // show the courts that were just added
           }}
         />
       )}
@@ -623,12 +637,12 @@ function showAndGlow(el, { always = false } = {}) {
 }
 let glowTimer = 0
 
-// A court's tile in the Courts panel (null while the panel is hidden)
-const courtTile = (court) => court && document.querySelector(`.courts-card:not(.collapsed) [data-court="${CSS.escape(court)}"]`)
+// A court's tile in the Courts panel (null while the panels are hidden)
+const courtTile = (court) => court && document.querySelector(`.panels:not(.collapsed) .courts-card [data-court="${CSS.escape(court)}"]`)
 
 // Enough of the Courts panel's courts on screen to drop a match on (not hidden, not scrolled away)
 function courtsInView() {
-  const grid = document.querySelector('.courts-card:not(.collapsed) .courts-grid')
+  const grid = document.querySelector('.panels:not(.collapsed) .courts-grid')
   if (!grid) return false
   const r = grid.getBoundingClientRect()
   return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= Math.min(120, r.height)
@@ -636,7 +650,7 @@ function courtsInView() {
 
 // Enough of the Up next panel's list on screen to drop a match in (not hidden, not scrolled away)
 function upNextInView() {
-  const list = document.querySelector('.upnext-card:not(.collapsed)')
+  const list = document.querySelector('.panels:not(.collapsed) .upnext-card')
   if (!list) return false
   const r = list.getBoundingClientRect()
   return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= Math.min(120, r.height)
@@ -645,7 +659,7 @@ function upNextInView() {
 // After a match goes into Up next: light up its row if it's on screen
 function glowUpNext(matchId) {
   setTimeout(() => {
-    const row = document.querySelector(`.upnext-card:not(.collapsed) [data-upnext-row][data-match-id="${CSS.escape(matchId)}"]`)
+    const row = document.querySelector(`.panels:not(.collapsed) .upnext-card [data-upnext-row][data-match-id="${CSS.escape(matchId)}"]`)
     const r = row?.getBoundingClientRect()
     if (r && r.bottom > 0 && r.top < innerHeight) showAndGlow(row)
   }, 0)

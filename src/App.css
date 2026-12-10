@@ -813,7 +813,9 @@ button.resume {
   height: 1.2rem;
   flex-shrink: 0;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--surround) 0 40%, var(--court) 40% 70%, var(--logo-accent) 70%);
+  /* the page color in the middle, as it's what sets each theme apart (the match-box green is
+     the same in five of them); buttons on one side, the logo accent on the other */
+  background: linear-gradient(135deg, var(--btn) 0 30%, var(--surround) 30% 70%, var(--logo-accent) 70%);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
 }
 .player.won .seed { background: rgba(0, 0, 0, 0.15); }
@@ -1118,6 +1120,9 @@ button.resume {
 .player.followed .name::before { content: '★ '; }
 .standings tr.followed td { background: color-mix(in srgb, var(--follow) 10%, var(--card)); }
 .standings tr.followed .name::before { content: '★ '; color: var(--follow-ink); }
+/* The ★ comes from a fallback font with taller line spacing than Inter, which made a highlighted
+   row 1px taller than the rest (and a group with one longer than its neighbours) */
+:is(.player, .standings tr).followed .name::before { line-height: 1; }
 
 /* ---------- Players tab ---------- */
 .players-tools { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
@@ -2464,10 +2469,42 @@ body.arrange-dragging, body.arrange-dragging * { cursor: grabbing !important; }
   padding: 1.1rem 1.25rem 1.25rem;
   margin: 0 0 1.5rem;
 }
-.courts-card, .upnext-card { transition: padding-bottom 0.3s ease; }
-.courts-card.collapsed, .upnext-card.collapsed { padding-bottom: 1.1rem; }
-/* A panel's body slides open and closed (the row grows from 0fr to 1fr), so the panels and
-   draw below glide into place. Once closed it's hidden, so its courts stop animating. */
+/* Courts and Up next share one card, with a line between them. Side by side on wide screens:
+   the courts part is as wide as its courts need (--courts, set by Tournament), up to about 60%,
+   so one or two courts don't leave a big empty space. Stacked on narrower screens. */
+.panels {
+  position: relative;
+  background: var(--card);
+  border-radius: 12px;
+  border-top: 4px solid var(--stripe);
+  padding: 1.1rem 1.25rem 1.25rem;
+  margin: 0 0 1.5rem;
+  transition: padding-bottom 0.3s ease;
+}
+.panels.collapsed { padding-bottom: 1.1rem; }
+.panels > section { background: none; border: 0; border-radius: 0; padding: 0; margin: 0; min-width: 0; }
+.panels > section + section { border-top: 1px solid var(--rule); margin-top: 1.1rem; padding-top: 1.1rem; }
+/* One Hide button for both, in the card's top corner; the header there leaves room for it */
+.panels-toggle { position: absolute; top: 1.1rem; right: 1.25rem; z-index: 1; }
+.panels > section:first-of-type :is(.courts-head, .upnext-head) { padding-right: 4.5rem; }
+@media (min-width: 941px) {
+  .panels.pair {
+    display: grid;
+    grid-template-columns: min(calc(max(17rem, var(--courts) * 124px + (var(--courts) - 1) * 0.9rem) + 1.4rem), 62%) minmax(0, 1fr);
+  }
+  .panels.pair > .courts-card { padding-right: 1.4rem; }
+  .panels.pair > section + section { border-top: 0; margin-top: 0; padding-top: 0; border-left: 1px solid var(--rule); padding-left: 1.4rem; }
+  .panels.pair > section:first-of-type .courts-head { padding-right: 0; }
+  .panels.pair .upnext-head { padding-right: 4.5rem; }
+  .panels.pair .courts-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+  /* Up next beside the courts: Start and Time & court go under the names */
+  .panels.pair .upnext-list { grid-template-columns: 5.2rem minmax(0, 1fr); }
+  .panels.pair .upnext-actions { display: flex; grid-column: 2; justify-content: flex-start; }
+  .panels.pair .upnext-actions > .upnext-order { margin-left: auto; }
+  .panels.pair .upnext-match b { white-space: normal; }
+}
+/* A panel's body slides open and closed (the row grows from 0fr to 1fr), so the draw below
+   glides into place. Once closed it's hidden, so its courts stop animating. */
 .panel-reveal {
   display: grid;
   grid-template-rows: 0fr;
@@ -2482,13 +2519,13 @@ body.arrange-dragging, body.arrange-dragging * { cursor: grabbing !important; }
 .panel-reveal:not(.open) > div, .panel-reveal.moving > div { overflow: clip; }
 .courts-head .fade-in, .upnext-head .fade-in { animation: fade-in 0.25s ease; }
 @media (prefers-reduced-motion: reduce) {
-  .courts-card, .upnext-card, .panel-reveal, .panel-reveal.open { transition: none; }
+  .panels, .panel-reveal, .panel-reveal.open { transition: none; }
   .courts-head .fade-in, .upnext-head .fade-in { animation: none; }
 }
 .courts-head, .upnext-head { display: flex; align-items: center; gap: 0.25rem 0.75rem; flex-wrap: wrap; }
 .courts-head h2, .upnext-head h2 { margin: 0; font-size: 1.25rem; color: var(--heading); }
 .courts-count, .upnext-note { font-size: 0.85rem; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; }
-.courts-actions, .upnext-head-actions { margin-left: auto; display: flex; gap: 0.4rem; }
+.courts-actions { margin-left: auto; display: flex; gap: 0.4rem; }
 .courts-toggle { border-color: var(--rule-2); color: var(--ink); padding: 0.3rem 0.8rem; font-size: 0.85rem; font-weight: 600; }
 .courts-toggle:hover, .courts-toggle:focus-visible { border-color: var(--focus); }
 .courts-grid {
@@ -2593,7 +2630,7 @@ button.ct.open:focus-visible .ct-surface { opacity: 0.8; }
 .ct.drop-ok .ct-surface { opacity: 1; outline: 3px dashed var(--accent); outline-offset: 3px; overflow: visible; }
 .ct.drop-no .ct-surface { outline: 3px dashed var(--live); outline-offset: 3px; overflow: visible; }
 .ct.glow .ct-surface { animation: match-glow 2.2s ease-out; }
-.courts-card.glow { animation: match-glow 2.2s ease-out; }
+.courts-card.glow, .panels.glow { animation: match-glow 2.2s ease-out; }
 
 /* A match on court, in the draw */
 .match.on-court { border-color: var(--live); }
@@ -2685,7 +2722,8 @@ body.court-dragging, body.court-dragging * { cursor: grabbing !important; user-s
 .start-now .muted { font-size: 0.85rem; }
 
 @media (max-width: 600px) {
-  .courts-card, .upnext-card { padding: 0.9rem; margin-bottom: 1rem; }
+  .courts-card, .upnext-card, .panels { padding: 0.9rem; margin-bottom: 1rem; }
+  .panels-toggle { top: 0.9rem; right: 0.9rem; }
   .courts-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; }
   .ct-side > span { font-size: 0.72rem; padding: 0.22rem 0.45rem; }
   .ct-side .sd { display: none; }
@@ -2699,7 +2737,7 @@ body.court-dragging, body.court-dragging * { cursor: grabbing !important; user-s
 }
 @media (prefers-reduced-motion: reduce) {
   .live-dot, .ct-status i, .match-time.live i, .start-court i { animation: none; }
-  .ct.glow .ct-surface, .courts-card.glow { animation: none; box-shadow: 0 0 0 3px var(--follow); }
+  .ct.glow .ct-surface, .courts-card.glow, .panels.glow { animation: none; box-shadow: 0 0 0 3px var(--follow); }
 }
 .courts-editor .add-court { display: block; margin-bottom: 1.25rem; }
 .courts-editor .court-warn { margin: -0.5rem 0 1rem !important; }
@@ -3111,7 +3149,10 @@ html.tv-mode .match-alert { display: none; }
 /* Up next (host): the TV view's list, with ways to start each match */
 .upnext-list { list-style: none; margin: 0.9rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
 .upnext-row { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) auto; align-items: center; gap: 0.4rem 0.9rem; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--tint-2); }
-.upnext-row.suggested { background: transparent; box-shadow: inset 0 0 0 1px var(--rule-2); }
+/* Suggestions (not put there by the host): a dashed outline and an italic "Suggested" in the
+   accent color, so they read as the app's idea rather than the plan */
+.upnext-row.suggested { background: transparent; outline: 1px dashed var(--muted-2); outline-offset: -1px; }
+.upnext-suggested { font-style: italic; font-weight: 600; color: var(--accent); }
 .upnext-row.draggable { cursor: grab; }
 .upnext-when { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); font-size: 0.95rem; }
 .upnext-row.suggested .upnext-when { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; }
@@ -3136,6 +3177,9 @@ html.tv-mode .match-alert { display: none; }
 /* Up next as a drop target (dragging a match in, or a row to a new place) */
 .upnext-card.drop-ok { outline: 2px dashed var(--accent); outline-offset: -2px; }
 .upnext-card.drop-no { outline: 2px dashed var(--live); outline-offset: -2px; }
+/* In the shared card Up next has no padding of its own: draw the outline a little outside it,
+   so it clears the text and goes round the Hide button rather than through it */
+.panels .upnext-card:is(.drop-ok, .drop-no) { outline-offset: 0.55rem; border-radius: 6px; }
 .upnext-row, .upnext-dock-list li { position: relative; }
 /* the line where the dragged match will go */
 .upnext-row.drop-before::before, .upnext-row.drop-after::after,
@@ -3149,7 +3193,9 @@ html.tv-mode .match-alert { display: none; }
 /* rows past what the TV shows */
 .upnext-tv-cut { margin: 0.35rem 0 -0.15rem 0.2rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); list-style: none; }
 .upnext-tv-cut ~ .upnext-row { opacity: 0.85; }
-.upnext-remove { border: 0; padding: 0 0.35rem; font-size: 1.25rem; line-height: 1; color: var(--muted); background: none; }
+/* The × sits in the row's top-right corner; the row leaves room for it so text never runs under */
+.upnext-remove { position: absolute; top: 0.3rem; right: 0.3rem; border: 0; padding: 0.15rem 0.35rem; font-size: 1.25rem; line-height: 1; color: var(--muted); background: none; }
+.upnext-row.queued { padding-right: 2rem; }
 .upnext-remove:hover, .upnext-remove:focus-visible { color: var(--live); }
 .upnext-hint { display: none; margin: 0.7rem 0 0; font-size: 0.82rem; color: var(--muted); }
 @media (hover: hover) and (pointer: fine) {

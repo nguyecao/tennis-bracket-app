@@ -205,7 +205,7 @@ function TvBoard({ t, code, status, stuck, clockSkew, settings, theme }) {
           <aside className="tv-side">
             {hasCourts && (
               <Fit className="tv-courts" max={1.1} variants={courtLayouts(t.courts.length)} shrink>
-                <CourtsPanel t={t} board={board} places={places} followed={NO_STARS} seedFor={seedFor} now={now} hidden={false} still />
+                <CourtsPanel t={t} board={board} places={places} followed={NO_STARS} seedFor={seedFor} now={now} still />
               </Fit>
             )}
             {next.length > 0 && (

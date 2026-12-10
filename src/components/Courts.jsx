@@ -11,8 +11,9 @@ import { BYE } from '../lib/bracket'
 // board: courtBoard() (what's on each court). places: matchPlaces() (where each match sits).
 // now: the time on the host's clock (for "Live · 18 min").
 // host (host only): { onOpen(court), onEdit(), dragFrom(e, court) }. Viewers get onShow(matchId).
-// still (TV view): nothing to click, no Edit or Hide
-export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden, onHiddenChange, host, onShow, still = false }) {
+// hidden: folded away with Up next (the one Hide button is on the panels' card, in Tournament).
+// still (TV view): nothing to click, no Edit
+export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden = false, host, onShow, still = false }) {
   const courts = t.courts || []
   const inUse = board.byCourt.size
   const count = inUse ? `${inUse} of ${courts.length} in use` : courts.length === 1 ? 'Open' : `All ${courts.length} open`
@@ -29,24 +30,19 @@ export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden, 
   }
 
   return (
-    <section className={`courts-card${hidden ? ' collapsed' : ''}`} aria-label="Courts">
+    <section className="courts-card" aria-label="Courts">
       <div className="courts-head">
         <h2>Courts</h2>
         <span className="courts-count">
           {inUse > 0 && <i className="live-dot" aria-hidden="true" />}
           {count}
         </span>
-        {!still && (
-        <span className="courts-actions">
-          {host && !hidden && (
-            <button className="courts-toggle fade-in" onClick={host.onEdit}>
+        {host && !still && !hidden && (
+          <span className="courts-actions fade-in">
+            <button className="courts-toggle" onClick={host.onEdit}>
               Edit
             </button>
-          )}
-          <button className="courts-toggle" aria-expanded={!hidden} onClick={() => onHiddenChange(!hidden)}>
-            {hidden ? 'Show' : 'Hide'}
-          </button>
-        </span>
+          </span>
         )}
       </div>
       <PanelReveal open={!hidden}>
@@ -196,9 +192,10 @@ function rallyOffset(court) {
   return h % RALLY_MS
 }
 
-// The courts panel is open or hidden, remembered on this device
+// Courts and Up next are open or hidden (one button for both), remembered on this device.
+// Same key as when only the courts could be hidden, so that choice carries over.
 const HIDDEN = 'tennis-bracket-courts-hidden'
-export function useCourtsHidden() {
+export function usePanelsHidden() {
   const [hidden, setHidden] = useState(() => {
     try {
       return localStorage.getItem(HIDDEN) === '1'
