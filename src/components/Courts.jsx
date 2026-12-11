@@ -17,7 +17,13 @@ import { BYE } from '../lib/bracket'
 export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden = false, host, onShow, still = false }) {
   const courts = t.courts || []
   const inUse = board.byCourt.size
-  const count = inUse ? `${inUse} of ${courts.length} in use` : courts.length === 1 ? 'Open' : `All ${courts.length} open`
+  const count = !courts.length
+    ? 'None yet'
+    : inUse
+      ? `${inUse} of ${courts.length} in use`
+      : courts.length === 1
+        ? 'Open'
+        : `All ${courts.length} open`
 
   // The next match planned for each open court: the earliest timed one, else the first
   const next = new Map()
@@ -38,7 +44,7 @@ export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden =
           {inUse > 0 && <i className="live-dot" aria-hidden="true" />}
           {count}
         </span>
-        {host && !still && !hidden && (
+        {host && !still && !hidden && courts.length > 0 && (
           <span className="courts-actions fade-in">
             <button className="courts-toggle" onClick={host.onEdit}>
               Edit
@@ -67,6 +73,21 @@ export function CourtsPanel({ t, board, places, followed, seedFor, now, hidden =
               />
             )
           })}
+          {/* No courts yet (host): the outline of one, with a + to add courts */}
+          {!courts.length && host && !still && (
+            <button className="ct ct-add" onClick={host.onEdit} aria-label="Add courts" title="Add courts, to show everyone which matches are being played where">
+              <span className="ct-head">
+                <b>Add a court</b>
+              </span>
+              <span className="ct-surface ct-outline" aria-hidden="true">
+                <span className="l l-outer" />
+                <span className="l l-service" />
+                <span className="l l-center" />
+                <span className="net" />
+                <span className="ct-plus" />
+              </span>
+            </button>
+          )}
         </div>
       </PanelReveal>
     </section>
@@ -323,10 +344,14 @@ export function CourtSheet({ court, t, board, ready, places, words, now, onPlace
 
 // Host: rename, add or remove courts during the tournament
 export function CourtsEditor({ t, board, onSave, onClose }) {
-  const [rows, setRows] = useState(() => (t.courts || []).map((name, i) => ({ key: i, from: name, name })))
+  // No courts yet: start with one, named and ready to save
+  const fresh = !(t.courts || []).length
+  const [rows, setRows] = useState(() =>
+    fresh ? [{ key: 0, from: null, name: nextCourtName([]) }] : t.courts.map((name, i) => ({ key: i, from: name, name }))
+  )
   const nextKey = useRef(rows.length)
   const list = useRef(null)
-  const added = useRef(false)
+  const added = useRef(fresh) // select the new court's name, so typing replaces it
   useEffect(() => {
     if (!added.current) return
     added.current = false
@@ -340,7 +365,10 @@ export function CourtsEditor({ t, board, onSave, onClose }) {
   // Show what to fix only once Save is tried (or after a fix), not while the host is typing
   const [tried, setTried] = useState(false)
   const problem = courtListProblem(rows)
-  const save = () => (problem ? setTried(true) : onSave(rows))
+  // Nothing changed: just close, so it doesn't leave an empty step to undo
+  const before = t.courts || []
+  const same = rows.length === before.length && rows.every((r, i) => r.from === before[i] && r.name.trim() === before[i])
+  const save = () => (problem ? setTried(true) : same ? onClose() : onSave(rows))
   const lower = rows.map((r) => r.name.trim().toLowerCase())
   const removedLive = (t.courts || []).filter((c) => board.byCourt.has(c) && !rows.some((r) => r.from === c))
   // Removing a court with a match on it is checked first, right in its row
@@ -352,7 +380,11 @@ export function CourtsEditor({ t, board, onSave, onClose }) {
 
   return (
     <Modal title="Courts" confirmLabel="Save" onConfirm={save} onClose={onClose} className="courts-editor">
-      <p className="muted">Rename courts or add more. Matches stay on their court when it's renamed.</p>
+      <p className="muted">
+        {fresh
+          ? 'Add the courts you play on. Then put matches on them, so everyone can see where each match is.'
+          : "Rename courts or add more. Matches stay on their court when it's renamed."}
+      </p>
       {rows.length > 0 && (
         <ol className="court-list" ref={list}>
           {rows.map((r, i) => {

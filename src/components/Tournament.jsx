@@ -90,7 +90,11 @@ export default function Tournament({
   const board = courtBoard(t, brackets)
   const places = matchPlaces(brackets, t.advance)
   const hostCourts = onCourt && !preview ? onCourt : null
-  const showCourts = courts.length > 0 && !preview
+  const unfinished = brackets.all.some((m) => !m.winner && m.a !== BYE && m.b !== BYE)
+  // With no courts yet, the host still sees the panel (an outline of a court to add one) while
+  // there are matches left to play. Viewers only see it once there are courts.
+  const showCourts = !preview && (courts.length > 0 || (!!hostCourts && unfinished))
+  const courtTargets = showCourts && courts.length > 0 // courts a match can be dropped on
   const [panelsHidden, setPanelsHidden] = usePanelsHidden() // Courts and Up next, folded away together
   const now = useNow(clockSkew, board.byCourt.size > 0) // ticks only while a match is on
   const [sheet, setSheet] = useState(null) // the court whose menu is open (host)
@@ -107,13 +111,8 @@ export default function Tournament({
     glowPlaced(court, id)
   }
   // Up next (host): the TV view's list of what's coming up, with ways to start each match.
-  // Shown once it's useful (there are courts to fill, or a live room's TV shows it), until
-  // every match is decided.
-  const showUpNext =
-    !!onSuggest &&
-    !!hostCourts &&
-    (courts.length > 0 || !!shareRoom) &&
-    brackets.all.some((m) => !m.winner && m.a !== BYE && m.b !== BYE)
+  // Shown until every match is decided.
+  const showUpNext = !!onSuggest && !!hostCourts && unfinished
   const nextList = showUpNext ? upNext(t, brackets, board, places, UP_NEXT_HOST_MAX) : []
   const stillWaiting = (id) => {
     const m = board.all.get(id)
@@ -128,7 +127,7 @@ export default function Tournament({
   // Dragging a match (host, with a mouse) onto a court or into Up next. With either panel out of
   // sight (scrolled away, or hidden), a small pop-up at the top of the window takes the drop.
   const [dock, setDock] = useState(null) // { courts, upNext }: which parts the pop-up shows
-  const dragTargets = [showCourts && 'a court', showUpNext && 'Up next'].filter(Boolean)
+  const dragTargets = [courtTargets && 'a court', showUpNext && 'Up next'].filter(Boolean)
   const drag = useMatchDrag({
     check: (id, target) => {
       const m = board.all.get(id)
@@ -149,14 +148,14 @@ export default function Tournament({
     onBegin: () => {
       // Either one out of sight brings up the pop-up, and it always has both (they share a card,
       // so the host shouldn't find the courts there but have to scroll back for Up next)
-      const needed = (showCourts && !courtsInView()) || (showUpNext && !upNextInView())
-      setDock(needed ? { courts: showCourts, upNext: showUpNext } : null)
+      const needed = (courtTargets && !courtsInView()) || (showUpNext && !upNextInView())
+      setDock(needed ? { courts: courtTargets, upNext: showUpNext } : null)
       return needed
     },
     onEnd: () => setDock(null),
-    idle: dragTargets.length ? `Drop on ${dragTargets.join(' or in ')}` : 'Drop on a court',
+    idle: courtTargets ? `Drop on ${dragTargets.join(' or in ')}` : 'Drop in Up next',
   })
-  const canDrag = !!hostCourts && (showCourts || showUpNext)
+  const canDrag = !!hostCourts && (courtTargets || showUpNext)
 
   const timesOn =
     !!onTime ||
@@ -342,7 +341,8 @@ export default function Tournament({
               </button>
               )}
             </div>
-            {hostCourts && !courts.length && (
+            {/* Only while the panel's empty court (which does the same) is out of sight */}
+            {hostCourts && !courts.length && (!showCourts || panelsHidden) && (
               <button
                 className="pdf-button courts-button"
                 onClick={() => setEditingCourts(true)}
@@ -378,7 +378,7 @@ export default function Tournament({
       {(showCourts || showUpNext) && (
       <div
         className={`panels${showCourts && showUpNext ? ' pair' : ''}${panelsHidden ? ' collapsed' : ''}`}
-        style={{ '--courts': courts.length }}
+        style={{ '--courts': Math.max(1, courts.length) /* no courts: sized for the empty one */ }}
       >
         <button className="courts-toggle panels-toggle" aria-expanded={!panelsHidden} onClick={() => setPanelsHidden(!panelsHidden)}>
           {panelsHidden ? 'Show' : 'Hide'}

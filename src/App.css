@@ -1550,9 +1550,92 @@ button:not(.player):not(.score-bar):not(:disabled):active { transform: scale(0.9
 @media (max-width: 600px) { .standings .diff-col { width: 2.6rem; font-size: 0.7rem; } }
 
 
-/* Room code + Join: one unit that wraps together, always the same compact size */
-.join-controls { display: flex; gap: 0.5rem; align-items: center; flex: 0 0 auto; }
-.join-controls input { flex: 0 0 auto; width: 9.5rem; min-width: 0; }
+/* Room code (with Join as a round → inside it), Scan and TV: one group that wraps together.
+   It can shrink to fit, so it never runs past the card's padding on narrow phones. */
+.join-controls { display: flex; gap: 0.5rem; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.join-code { position: relative; display: flex; flex: 0 1 11rem; min-width: 8.5rem; }
+.join-code input { flex: 1; width: 100%; min-width: 0; height: 2.75rem; padding: 0 2.7rem 0 0.9rem; }
+.join-code input::placeholder { letter-spacing: 0.06em; }
+.join .join-go {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  padding: 0;
+  border: 0;
+  background: var(--btn);
+  color: var(--on-btn);
+  transition: background-color 0.15s, color 0.15s;
+}
+/* Greyed out until the code is complete, but still clearly a button */
+.join .join-go:disabled { opacity: 1; background: var(--rule); color: var(--muted-2); }
+.join .join-scan, .join .join-tv { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; height: 2.75rem; white-space: nowrap; }
+.join .join-scan { width: 2.75rem; padding: 0; }
+.join .join-tv { padding: 0 1rem 0 0.85rem; }
+.join-icon { flex: none; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.join-scan-label { display: none; }
+@media (hover: hover) {
+  .join .join-scan:hover, .join .join-tv:not(:disabled):hover { background: var(--tint-2); }
+}
+/* Phones: the code box gets a row of its own (easy to tap), with Scan and TV view as two
+   equal buttons under it, both labelled */
+@media (max-width: 480px) {
+  .join-controls { flex: 1 1 100%; flex-wrap: wrap; max-width: 22rem; margin-inline: auto; }
+  .join-code { flex: 1 1 100%; min-width: 0; }
+  .join .join-scan, .join .join-tv { flex: 1 1 0; width: auto; padding: 0 0.75rem; }
+  .join-scan-label { display: inline; }
+}
+
+/* Scan to watch: the camera, square, with a viewfinder to line the QR code up in */
+.modal.scan-modal { width: min(26rem, calc(100% - 2rem)); }
+.scan-view { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: #111; }
+.scan-view video { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.25s; }
+.scan-view.on video { opacity: 1; }
+.scan-view video.mirror { transform: scaleX(-1); }
+.scan-frame {
+  --c: rgba(255, 255, 255, 0.95);
+  position: absolute;
+  inset: 15%;
+  border-radius: 12px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35); /* darkens around the viewfinder */
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 2rem 4px,
+    linear-gradient(var(--c), var(--c)) top left / 4px 2rem,
+    linear-gradient(var(--c), var(--c)) top right / 2rem 4px,
+    linear-gradient(var(--c), var(--c)) top right / 4px 2rem,
+    linear-gradient(var(--c), var(--c)) bottom left / 2rem 4px,
+    linear-gradient(var(--c), var(--c)) bottom left / 4px 2rem,
+    linear-gradient(var(--c), var(--c)) bottom right / 2rem 4px,
+    linear-gradient(var(--c), var(--c)) bottom right / 4px 2rem;
+  background-repeat: no-repeat;
+}
+/* A line sweeping down the viewfinder while it looks for a code */
+.scan-view.on .scan-frame::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 10%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  animation: scan-sweep 2.2s ease-in-out infinite alternate;
+}
+@keyframes scan-sweep { to { top: 90%; } }
+.scan-wait { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 600; }
+.modal .scan-hint { margin: 0.9rem 0 1.25rem; text-align: center; color: var(--muted); }
+.scan-hint.wrong { color: var(--danger); font-weight: 600; }
+.scan-failed { text-align: center; }
+.modal .scan-failed p { margin: 0 0 1rem; }
+.scan-failed button { border-color: var(--focus); color: var(--link); }
+@media (prefers-reduced-motion: reduce) {
+  .scan-view.on .scan-frame::after { animation: none; top: 50%; }
+  .scan-view video { transition: none; }
+}
 
 /* Once the room code and Join button wrap below the message, center the whole block.
    (Left instead: justify-content: flex-start; text-align: left;
@@ -2819,6 +2902,34 @@ button.ct.open:focus-visible .ct-surface { opacity: 0.8; }
 .ct.drop-no .ct-surface { outline: 3px dashed var(--live); outline-offset: 3px; overflow: visible; }
 .ct.glow .ct-surface { animation: match-glow 2.2s ease-out; }
 .courts-card.glow, .panels.glow { animation: match-glow 2.2s ease-out; }
+/* No courts yet (host): a dotted outline of a court with a + in the middle, to add one */
+.ct-add { cursor: pointer; }
+.ct-surface.ct-outline { background: none; border: 2px dashed var(--rule-2); transition: border-color 0.15s, background-color 0.15s; }
+.ct-outline .l { border-color: var(--rule-2); border-style: dashed; }
+.ct-outline .l-outer { background: none; border-width: 1.5px; }
+.ct-outline .l-service { border-top-width: 1.5px; border-bottom-width: 1.5px; }
+.ct-outline .l-center { left: calc(50% - 0.75px); border-left-width: 1.5px; }
+.ct-outline .net { height: 0; background: none; box-shadow: none; border-top: 2px dashed var(--rule-2); }
+.ct-plus {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transform: translate(-50%, -50%);
+  transition: transform 0.15s;
+}
+.ct-plus::before, .ct-plus::after { content: ''; position: absolute; top: 50%; left: 50%; width: 1.1rem; height: 2.5px; border-radius: 2px; background: #fff; transform: translate(-50%, -50%); }
+.ct-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
+button.ct-add:focus-visible .ct-outline { border-color: var(--focus); background: var(--tint-2); }
+@media (hover: hover) {
+  button.ct-add:hover .ct-outline { border-color: var(--focus); background: var(--tint-2); }
+  button.ct-add:hover .ct-plus { transform: translate(-50%, -50%) scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) { .ct-plus { transition: none; } }
 
 /* A match on court, in the draw */
 .match.on-court { border-color: var(--live); }

@@ -139,6 +139,16 @@ const TAKEN_MS = 120000
 
 export const cleanCode = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
 
+// The room code in a viewer link (from a QR code, or pasted into the code box), or a bare
+// 6-character code. null if there isn't one. Only the code is used, never the link itself,
+// so a QR code pointing somewhere else can't send anyone off the site.
+export function codeFromText(text) {
+  const s = String(text || '').trim()
+  const link = s.match(/[#?&]room=([A-Za-z0-9]{6})(?![A-Za-z0-9])/)
+  if (link) return link[1].toUpperCase()
+  return /^[A-Za-z0-9]{6}$/.test(s) ? s.toUpperCase() : null
+}
+
 export const roomLink = (code) => `${location.origin}${location.pathname}#room=${code}`
 // The same room as a TV view, for a big screen at the venue
 export const tvLink = (code) => `${roomLink(code)}&tv=1`
