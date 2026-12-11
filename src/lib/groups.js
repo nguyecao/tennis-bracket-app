@@ -172,7 +172,9 @@ export function roundRobinChampion(groups, hasMainDraw) {
 
 // advance is 1–3, or 'all' for pool play for seeding (everyone goes on to the Main Draw).
 export const isPoolPlay = (advance) => advance === 'all'
-export const groupWord = (advance) => (isPoolPlay(advance) ? 'Pool' : 'Group')
+// Always "Group", to match the setup page (it used to say "Pool" when everyone goes on).
+// Kept as a function so the wording stays in one place.
+export const groupWord = () => 'Group'
 
 // Where each qualifier goes in the Main Draw. Group winners take the top seeds (and any
 // byes); then each next place is placed so players from the same group meet as late as possible.

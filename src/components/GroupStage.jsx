@@ -18,20 +18,20 @@ export default function GroupStage({ groups, words: w, advance, hasMainDraw, onP
   return (
     <section className="card">
       <h2>
-        {pools ? 'Pool Play' : groups.length === 1 ? 'Round Robin' : 'Group Stage'}
+        {groups.length === 1 ? 'Round Robin' : 'Group Stage'}
         {champion && <span className="champ">🏆 {champion}</span>}
       </h2>
       <p className="muted group-help">
         {flights ? (
           <>
             Everyone goes on to the playoffs: {flights.map((f) => f.title).join(', ')}. {w.Many} are ranked by the share of
-            games they win in pool play (then wins, then game difference), and split in that order: the best to{' '}
+            games they win in the groups (then wins, then game difference), and split in that order: the best to{' '}
             {flights[0].title}, the next to {flights[1].title}
             {flights.length > 2 ? ', and so on' : ''}.{' '}
-            {onReorder ? `Use ▲▼ to order ${w.many} still tied within a pool.` : ''}
+            {onReorder ? `Use ▲▼ to order ${w.many} still tied within a group.` : ''}
           </>
         ) : pools
-          ? 'Everyone goes on to the Main Draw; pool results decide the seeds (all pool winners first, then 2nd places, and so on). '
+          ? 'Everyone goes on to the Main Draw; group results decide the seeds (all group winners first, then 2nd places, and so on). '
           : hasMainDraw
             ? `Top ${advance} in each group advance to the Main Draw. `
             : 'Everyone plays everyone; the best record wins. '}
@@ -45,7 +45,7 @@ export default function GroupStage({ groups, words: w, advance, hasMainDraw, onP
 
       {allDone && hasMainDraw && (
         <div className="notice-bar">
-          {pools ? 'Pool play' : 'Group stage'} complete. {flights ? 'The playoffs are set.' : 'The Main Draw is set.'}
+          {groups.length === 1 ? 'Round robin' : 'Group stage'} complete. {flights ? 'The playoffs are set.' : 'The Main Draw is set.'}
           <button className="primary" onClick={onShowMain}>
             {flights ? 'View playoffs →' : 'View Main Draw →'}
           </button>
@@ -95,16 +95,16 @@ function PlayoffSeeding({ groups, flights, split, w, word, entryOrder, followed,
       <h3>Playoff seeding</h3>
       {unscored > 0 && (
         <p className="tie-note">
-          {unscored === 1 ? '1 pool result has' : `${unscored} pool results have`} no score, so {unscored === 1 ? 'it doesn\'t' : 'they don\'t'}{' '}
+          {unscored === 1 ? '1 group result has' : `${unscored} group results have`} no score, so {unscored === 1 ? 'it doesn\'t' : 'they don\'t'}{' '}
           count toward games won. Tap “+ Add score” on {unscored === 1 ? 'it' : 'them'} to include {unscored === 1 ? 'it' : 'them'}.
         </p>
       )}
       <p className="muted">
         {done
-          ? 'Final order after pool play.'
+          ? 'Final order after the groups.'
           : started
-            ? "As it stands now. It's set once every pool is finished."
-            : `${sizes.map((n, f) => `${n} to ${flights[f].title}`).join(', ')}. The order is set by pool play.`}
+            ? "As it stands now. It's set once every group is finished."
+            : `${sizes.map((n, f) => `${n} to ${flights[f].title}`).join(', ')}. The order is set by the groups.`}
       </p>
       {started && (
         <table className="standings seeding-table">

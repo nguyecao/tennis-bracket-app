@@ -51,7 +51,7 @@ export default function Preview({ state, update, names, onGenerate }) {
   const shown = withSetup(t, state)
   const w = entrantWords(state.entrants)
   const groups = t.format === 'groups'
-  const groupWord = t.advance === 'all' ? 'pool' : 'group'
+  const groupWord = 'group'
 
   const name = (p) => (p === BYE ? 'Bye' : p)
   const describe = (item) =>
@@ -85,7 +85,7 @@ export default function Preview({ state, update, names, onGenerate }) {
   const courts = shown.courts.length
   const summary = [
     `${count} ${count === 1 ? w.one : w.many}`,
-    groups && `${t.groups.length} ${t.advance === 'all' ? (t.groups.length === 1 ? 'pool' : 'pools') : t.groups.length === 1 ? 'group' : 'groups'}`,
+    groups && `${t.groups.length} ${t.groups.length === 1 ? 'group' : 'groups'}`,
     shown.flights && `${shown.flights} playoff brackets`,
     courts && `${courts} ${courts === 1 ? 'court' : 'courts'}`,
   ]

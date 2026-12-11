@@ -15,8 +15,8 @@ const START = {
   mode: 'shuffle',
   consolation: false,
   scoring: false, // enter scores for matches
-  scoreTiebreak: false, // use set/game scores to break ties in groups
   format: 'knockout', // or 'groups', or 'flights' (pool play, then Gold / Silver / Bronze playoffs)
+  groupFormat: 'groups', // what "Groups first" brings back after Knockout: 'groups' or 'flights'
   flights: 3, // with 'flights': how many playoff brackets (2–4)
   flightSplit: 'full', // ...and how they're sized (see flightSizes)
   groupSize: 4, // a number, or 'all' for one group
@@ -44,13 +44,14 @@ function load() {
     saved.mode = allowed(saved.mode, ['shuffle', 'rank'], START.mode)
     saved.entrants = allowed(saved.entrants, ['players', 'teams'], START.entrants)
     saved.format = allowed(saved.format, ['knockout', 'groups', 'flights'], START.format)
+    saved.groupFormat = saved.format !== 'knockout' ? saved.format : allowed(saved.groupFormat, ['groups', 'flights'], START.groupFormat)
     saved.flights = allowed(saved.flights, FLIGHT_COUNTS, START.flights)
     saved.flightSplit = allowed(saved.flightSplit, FLIGHT_SPLITS, START.flightSplit)
     saved.groupSize = allowed(saved.groupSize, [...GROUP_SIZES, 'all'], START.groupSize)
     saved.advance = allowed(saved.advance, [1, 2, 3, 'all'], START.advance)
     saved.consolation = saved.consolation === true
     saved.scoring = saved.scoring === true
-    saved.scoreTiebreak = saved.scoreTiebreak === true
+    delete saved.scoreTiebreak // now always on when scores are kept in groups (see withSetup)
     if (typeof saved.room !== 'string') saved.room = null
     if (!Number.isFinite(saved.roomSince) || saved.roomSince < 0) saved.roomSince = 0
     const d = saved.draft

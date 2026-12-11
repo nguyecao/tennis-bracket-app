@@ -10,7 +10,7 @@ import ScoreEditor from './ScoreEditor'
 import TimeEditor from './TimeEditor'
 import Celebration, { useCelebrations } from './Celebration'
 import { AlertStack, useAlertsSetting, useMatchAlerts } from './MatchAlerts'
-import { isPoolPlay, groupWord } from '../lib/groups'
+import { groupWord } from '../lib/groups'
 import { entrantWords } from '../lib/entrants'
 import { courtBoard, matchPlaces, placeProblem } from '../lib/onCourt'
 import UpNextPanel from './UpNext'
@@ -57,8 +57,8 @@ export default function Tournament({
   // uses the seeds players earned in their groups instead.
   const seedOf = (name) => (t.seeds ? t.seeds.indexOf(name) + 1 || null : null)
   const drawSeedOf = drawSeeds ? (name) => drawSeeds[name] || null : seedOf
-  const stageName = isPoolPlay(t.advance) ? 'Pool Play' : groups?.length === 1 && !main ? 'Round Robin' : 'Group Stage'
-  const stageShort = { 'Pool Play': 'Pools', 'Group Stage': 'Groups' }[stageName] || stageName // phone tab label
+  const stageName = groups?.length === 1 && !main ? 'Round Robin' : 'Group Stage'
+  const stageShort = { 'Group Stage': 'Groups' }[stageName] || stageName // phone tab label
   const groupsDone = groups?.every((g) => g.done)
 
   // Confetti when a final (Main Draw or Consolation) is decided, on every screen at once

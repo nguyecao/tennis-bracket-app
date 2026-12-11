@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { parseNames, nameError } from '../lib/names'
 import { planGroups, GROUP_SIZES, RECOMMENDED_GROUP_SIZE, MAX_SINGLE_GROUP, FLIGHT_COUNTS, FLIGHT_NAMES, flightSizes } from '../lib/groups'
 import JoinRoom from './JoinRoom'
@@ -10,21 +10,43 @@ import { entrantWords } from '../lib/entrants'
 
 // Name entry + options, then a preview of the draw (see Preview.jsx). Calls onGenerate(tournament).
 // onResume (optional): shown when a saved bracket exists but we're on the home page.
+//
+// The format is shown as Knockout | Groups first, then "Then" for what follows the groups. Under
+// the hood it's still the saved format ('knockout' | 'groups' | 'flights') and advance (1–3 | 'all'),
+// so old saves and the draw code are unchanged.
 export default function Setup({ state, update, onGenerate, onResume, defaultName }) {
-  const { name, date, text, mode, consolation, scoring, scoreTiebreak, format, groupSize, advance } = state
+  const { name, date, text, mode, consolation, scoring, format, groupSize, advance } = state
   const names = parseNames(text)
   const w = entrantWords(state.entrants)
   const flights = format === 'flights'
-  const groupInfo =
-    format === 'groups' ? describeGroups(names.length, groupSize, advance, w) : flights ? describeFlights(names.length, groupSize, state.flights, state.flightSplit, w) : null
-  const error = nameError(names) || groupInfo?.error || ''
+  const groupsFirst = format !== 'knockout'
+  const plan =
+    format === 'groups'
+      ? describeGroups(names.length, groupSize, advance, w)
+      : flights
+        ? describeFlights(names.length, groupSize, state.flights, state.flightSplit, w)
+        : describeKnockout(names.length, w)
+  const error = nameError(names) || plan?.error || ''
   const ready = !error
+
+  // Info starts as a link; open once there's text or the host asks for it
+  const [infoOpen, setInfoOpen] = useState(!!state.info)
+  const infoBox = useRef(null)
+  const openInfo = () => {
+    setInfoOpen(true)
+    requestAnimationFrame(() => infoBox.current?.focus())
+  }
 
   // Numbers shown beside each name (blank lines get none), kept scrolled with the box
   const PLACEHOLDER = state.entrants === 'teams' ? 'Smith / Jones\nLee / Park\nRiver City TC\nNorth High' : 'Roger\nRafa\nNovak\nSerena'
   const gutter = useRef(null)
   let count = 0
   const numbers = (text || PLACEHOLDER).split('\n').map((line) => (line.trim() ? ++count : null))
+
+  // "Then", after the groups: '1' | '2' | '3' | 'all' | 'flights'
+  const then = flights ? 'flights' : String(advance)
+  const setThen = (v) =>
+    update(v === 'flights' ? { format: 'flights', groupFormat: 'flights' } : { format: 'groups', groupFormat: 'groups', advance: v === 'all' ? 'all' : Number(v) })
 
   return (
     <section className="setup">
@@ -36,216 +58,204 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
       {/* Left: who and when. Right: how it's played. Side by side on wide screens. */}
       <div className="setup-cols">
         <div className="setup-side setup-who">
-          <div className="name-date">
-            <div>
-              <label htmlFor="tournament-name">
-                Tournament name <span className="muted">(optional)</span>
-              </label>
+          <div className="setup-namedate">
+            <label className="setup-field">
+              <span>Tournament name</span>
               <input
-                id="tournament-name"
                 className="name-input"
                 value={name}
                 maxLength={80}
                 placeholder={defaultName}
                 onChange={(e) => update({ name: e.target.value })}
               />
-            </div>
-            <div>
-              <label htmlFor="tournament-date">Date</label>
+            </label>
+            <label className="setup-field">
+              <span>Date</span>
               <input
-                id="tournament-date"
                 type="date"
                 className="name-input"
                 value={date || today()}
                 onChange={(e) => update({ date: isDay(e.target.value) ? e.target.value : '' })}
               />
-            </div>
+            </label>
           </div>
 
-          <label htmlFor="tournament-info">
-            Tournament info <span className="muted">(optional)</span>
-          </label>
-          <textarea
-            id="tournament-info"
-            className="info-input"
-            rows={2}
-            maxLength={MAX_INFO}
-            value={state.info}
-            placeholder="Where and when, format, prizes, contact… Links work too."
-            onChange={(e) => update({ info: e.target.value })}
-          />
+          {infoOpen ? (
+            <div className="setup-info">
+              <div className="setup-row">
+                <label htmlFor="tournament-info" className="setup-label">
+                  Info <span className="muted">(shown under the title)</span>
+                </label>
+                <button
+                  className="text-button"
+                  onClick={() => {
+                    update({ info: '' })
+                    setInfoOpen(false)
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+              <textarea
+                id="tournament-info"
+                ref={infoBox}
+                className="info-input"
+                rows={2}
+                maxLength={MAX_INFO}
+                value={state.info}
+                placeholder="Where, prizes, contact… Links work too."
+                onChange={(e) => update({ info: e.target.value })}
+              />
+            </div>
+          ) : (
+            <p className="setup-add-info">
+              <button className="text-button" onClick={openInfo}>
+                + Add info
+              </button>
+              <span className="muted">Where, prizes, contact…</span>
+            </p>
+          )}
 
-          <div className="entrant-choice" role="radiogroup" aria-label="Who's entering">
-            <span className="option-title">Entering</span>
-            {['players', 'teams'].map((kind) => (
-              <label key={kind}>
-                <input
-                  type="radio"
-                  name="entrants"
-                  checked={(state.entrants || 'players') === kind}
-                  onChange={() => update({ entrants: kind })}
-                />
-                {kind === 'teams' ? 'Teams' : 'Players'}
+          <div className="setup-names">
+            <div className="setup-row">
+              <label htmlFor="names" className="setup-label">
+                {w.Many} <span className="muted">{names.length} / 128</span>
               </label>
-            ))}
+              <Choice
+                label="Who's entering"
+                small
+                value={state.entrants || 'players'}
+                onChange={(entrants) => update({ entrants })}
+                options={[
+                  ['players', 'Players'],
+                  ['teams', 'Teams'],
+                ]}
+              />
+            </div>
+            <div className="name-editor">
+              <div className={`line-numbers${text ? '' : ' placeholder'}`} ref={gutter} aria-hidden="true">
+                {numbers.map((n, i) => (
+                  <div key={i} className={n > 128 ? 'over' : ''}>
+                    {n}
+                  </div>
+                ))}
+              </div>
+              <textarea
+                id="names"
+                rows={12}
+                wrap="off"
+                value={text}
+                placeholder={PLACEHOLDER}
+                onChange={(e) => update({ text: e.target.value })}
+                onScroll={(e) => (gutter.current.scrollTop = e.target.scrollTop)}
+              />
+            </div>
           </div>
 
-          <label>
-            {w.Many} <span className="muted">({names.length} / 128, one per line)</span>
-          </label>
-          <div className="name-editor">
-            <div className={`line-numbers${text ? '' : ' placeholder'}`} ref={gutter} aria-hidden="true">
-              {numbers.map((n, i) => (
-                <div key={i} className={n > 128 ? 'over' : ''}>
-                  {n}
-                </div>
-              ))}
+          <div>
+            <div className="setup-row">
+              <span className="setup-label">Order</span>
+              <Choice
+                label="Order"
+                small
+                value={mode}
+                onChange={(mode) => update({ mode })}
+                options={[
+                  ['shuffle', 'Random'],
+                  ['rank', 'Seeded'],
+                ]}
+              />
             </div>
-            <textarea
-              rows={12}
-              wrap="off"
-              value={text}
-              placeholder={PLACEHOLDER}
-              onChange={(e) => update({ text: e.target.value })}
-              onScroll={(e) => (gutter.current.scrollTop = e.target.scrollTop)}
-            />
+            {mode === 'rank' && <p className="setup-hint">Top of the list is the 1st seed.</p>}
           </div>
         </div>
+
         <div className="setup-side setup-how">
-          <div className="options">
-            <span className="option-title">Seeding</span>
-            <label>
-              <input
-                type="radio"
-                checked={mode === 'shuffle'}
-                onChange={() => update({ mode: 'shuffle' })}
-              />
-              Shuffle {w.many}
-            </label>
-            <label>
-              <input type="radio" checked={mode === 'rank'} onChange={() => update({ mode: 'rank' })} />
-              Rank by list order (1st line = top seed)
-            </label>
+          <div className="setup-field">
+            <span>Format</span>
+            <Choice
+              label="Format"
+              wide
+              value={groupsFirst ? 'groups' : 'knockout'}
+              // Back to Groups first: whichever kind (groups or flights) was picked last
+              onChange={(v) => update({ format: v === 'knockout' ? 'knockout' : state.groupFormat })}
+              options={[
+                ['knockout', 'Knockout', 'Straight into the draw'],
+                ['groups', 'Groups first', 'Round robin to start'],
+              ]}
+            />
           </div>
 
-          <div className="options">
-            <span className="option-title">Format</span>
-            <label>
-              <input
-                type="radio"
-                checked={format === 'knockout'}
-                onChange={() => update({ format: 'knockout' })}
-              />
-              Knockout
-            </label>
-            <label>
-              <input
-                type="radio"
-                checked={format === 'groups'}
-                onChange={() => update({ format: 'groups' })}
-              />
-              Group stage, then knockout
-            </label>
-            <label>
-              <input type="radio" checked={flights} onChange={() => update({ format: 'flights' })} />
-              <span>
-                Pool play, then flights <span className="muted">(Gold, Silver, Bronze playoffs)</span>
-              </span>
-            </label>
-
-            <Reveal open={format === 'groups'}>
-              <div className="group-options">
-                <label>
-                  Group size
-                  <select
-                    value={groupSize}
-                    onChange={(e) =>
-                      update({ groupSize: e.target.value === 'all' ? 'all' : Number(e.target.value) })
-                    }
-                  >
+          <Reveal open={groupsFirst}>
+            <div className="setup-groups">
+              <div className="setup-pair">
+                <label className="setup-field">
+                  <span>Group size</span>
+                  <select value={groupSize} onChange={(e) => update({ groupSize: e.target.value === 'all' ? 'all' : Number(e.target.value) })}>
                     {GROUP_SIZES.map((n) => (
                       <option key={n} value={n}>
-                        Up to {n} {w.many}{n === RECOMMENDED_GROUP_SIZE ? ' (recommended)' : ''}
+                        Up to {n}
+                        {n === RECOMMENDED_GROUP_SIZE ? ' (best)' : ''}
                       </option>
                     ))}
-                    <option value="all">One group (everyone plays everyone)</option>
+                    <option value="all">One group, all play all</option>
                   </select>
                 </label>
-                <label>
-                  Advancing
-                  <select
-                    value={advance}
-                    onChange={(e) =>
-                      update({ advance: e.target.value === 'all' ? 'all' : Number(e.target.value) })
-                    }
-                  >
+                <label className="setup-field">
+                  <span>Then</span>
+                  <select value={then} onChange={(e) => setThen(e.target.value)}>
                     {[1, 2, 3].map((n) => (
                       <option key={n} value={n}>
-                        Top {n} from each group
+                        Top {n} go{n === 1 ? 'es' : ''} through
                       </option>
                     ))}
-                    <option value="all">Everyone (pool play for seeding)</option>
+                    <option value="all">All into one draw</option>
+                    <option value="flights">Split into flights</option>
                   </select>
                 </label>
-                {format === 'groups' && groupInfo?.summary && names.length >= 2 && <p className="muted">{groupInfo.summary}</p>}
               </div>
-            </Reveal>
 
-            {/* College club style: pools, then everyone into Gold / Silver / Bronze by % of games won */}
-            <Reveal open={flights}>
-              <div className="group-options">
-                <label>
-                  Pool size
-                  <select
-                    value={groupSize}
-                    onChange={(e) =>
-                      update({ groupSize: e.target.value === 'all' ? 'all' : Number(e.target.value) })
-                    }
-                  >
-                    {GROUP_SIZES.map((n) => (
-                      <option key={n} value={n}>
-                        Up to {n} {w.many}{n === RECOMMENDED_GROUP_SIZE ? ' (recommended)' : ''}
-                      </option>
-                    ))}
-                    <option value="all">One pool (everyone plays everyone)</option>
-                  </select>
-                </label>
-                <label>
-                  Playoff brackets
-                  <select value={state.flights} onChange={(e) => update({ flights: Number(e.target.value) })}>
-                    {FLIGHT_COUNTS.map((n) => (
-                      <option key={n} value={n}>
-                        {n}: {FLIGHT_NAMES.slice(0, n).join(', ')}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {names.length >= state.flights * 2 && (
-                  <label>
-                    Bracket sizes
-                    <select value={state.flightSplit} onChange={(e) => update({ flightSplit: e.target.value })}>
-                      <option value="full">Full brackets, best first ({flightSizes(names.length, state.flights, 'full').join(' · ')})</option>
-                      <option value="even">As even as possible ({flightSizes(names.length, state.flights, 'even').join(' · ')})</option>
+              {/* Flights (college club style): everyone into Gold / Silver / Bronze by share of games won */}
+              <Reveal open={flights}>
+                <div className="setup-pair">
+                  <label className="setup-field">
+                    <span>Flights</span>
+                    <select value={state.flights} onChange={(e) => update({ flights: Number(e.target.value) })}>
+                      {FLIGHT_COUNTS.map((n) => (
+                        <option key={n} value={n}>
+                          {n < 4 ? FLIGHT_NAMES.slice(0, n).join(', ') : `${FLIGHT_NAMES[0]} to ${FLIGHT_NAMES[n - 1]}`}
+                        </option>
+                      ))}
                     </select>
                   </label>
-                )}
-                {flights && groupInfo?.summary && <p className="muted">{groupInfo.summary}</p>}
-              </div>
-            </Reveal>
-          </div>
+                  {/* Sizes only differ once every flight can have 2 */}
+                  {names.length >= state.flights * 2 && (
+                    <label className="setup-field">
+                      <span>Sizes</span>
+                      <select value={state.flightSplit} onChange={(e) => update({ flightSplit: e.target.value })}>
+                        <option value="full">Full, best first: {flightSizes(names.length, state.flights, 'full').join('·')}</option>
+                        <option value="even">Even: {flightSizes(names.length, state.flights, 'even').join('·')}</option>
+                      </select>
+                    </label>
+                  )}
+                </div>
+              </Reveal>
 
-          <div className="options">
-            {/* Flights: every team already plays on, so no Consolation; and the ranking needs scores */}
+              {groupsFirst && <Summary parts={plan?.summary} />}
+            </div>
+          </Reveal>
+          {!groupsFirst && <Summary parts={plan?.summary} />}
+
+          <div className="setup-checks">
+            {/* Flights: everyone already plays on, so no Consolation */}
             {!flights && (
-            <label>
-              <input
-                type="checkbox"
-                checked={consolation}
-                onChange={(e) => update({ consolation: e.target.checked })}
-              />
-              Include consolation bracket
-            </label>
+              <label>
+                <input type="checkbox" checked={consolation} onChange={(e) => update({ consolation: e.target.checked })} />
+                Consolation draw
+              </label>
             )}
+            {/* Flights rank by share of games won, so scores are always kept there.
+                In groups, kept scores also break ties (sets, then games, after head-to-head). */}
             <label>
               <input
                 type="checkbox"
@@ -253,35 +263,19 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
                 disabled={flights}
                 onChange={(e) => update({ scoring: e.target.checked })}
               />
-              <span>
-                Keep score{' '}
-                <span className="muted">
-                  {flights ? '(always on here: pools are ranked by the share of games won)' : '(enter set scores for each match)'}
-                </span>
-              </span>
+              Keep scores
+              {flights && <span className="muted setup-note">needed for flights</span>}
             </label>
-            <Reveal open={scoring && format === 'groups'}>
-              <label className="sub-option">
-                <input
-                  type="checkbox"
-                  checked={scoreTiebreak}
-                  onChange={(e) => update({ scoreTiebreak: e.target.checked })}
-                />
-                <span>
-                  Use scores to break ties in {advance === 'all' ? 'pools' : 'groups'}{' '}
-                  <span className="muted">(set difference, then game difference)</span>
-                </span>
-              </label>
-            </Reveal>
           </div>
 
           <Courts courts={state.courts || []} onChange={(courts) => update({ courts })} />
 
-          {error && text.trim() && <p className="error">{error}</p>}
-          {ready ? (
-            // The draw is just below: arrange it there, then generate
+          <div className="setup-go">
+            {error && text.trim() && <p className="error">{error}</p>}
+            {/* The draw is just below: arrange it there, then generate */}
             <button
               className="primary big"
+              disabled={!ready}
               onClick={() =>
                 document.getElementById('preview')?.scrollIntoView({
                   behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -291,11 +285,7 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
             >
               Preview the draw ↓
             </button>
-          ) : (
-            <button className="primary big" disabled>
-              Generate bracket
-            </button>
-          )}
+          </div>
         </div>
       </div>
 
@@ -303,6 +293,35 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
 
       <JoinRoom />
     </section>
+  )
+}
+
+// A row of pill buttons for one choice. Real radio buttons underneath, so the keyboard
+// (arrow keys) and screen readers treat it as one. options: [value, label, subtitle?]
+function Choice({ label, value, options, onChange, small = false, wide = false }) {
+  const group = useId()
+  return (
+    <div className={`choice${small ? ' small' : ''}${wide ? ' wide' : ''}`} role="radiogroup" aria-label={label}>
+      {options.map(([v, text, sub]) => (
+        <label key={v} className={v === value ? 'on' : ''}>
+          <input type="radio" name={group} checked={v === value} onChange={() => onChange(v)} />
+          <span>{text}</span>
+          {sub && <small>{sub}</small>}
+        </label>
+      ))}
+    </div>
+  )
+}
+
+// e.g. "4 groups of 3–4 · 2–3 matches each · Top 2 → 8-player Main Draw"
+function Summary({ parts }) {
+  if (!parts) return null
+  return (
+    <p className="setup-summary">
+      {parts.map((p, i) => (
+        <span key={i}>{p}</span>
+      ))}
+    </p>
   )
 }
 
@@ -322,55 +341,45 @@ function Courts({ courts, onChange }) {
     added.current = true
     onChange([...courts, nextCourtName(courts)])
   }
-  const dupes = new Set(
-    courts.map((c) => c.trim().toLowerCase()).filter((c, i, all) => c && all.indexOf(c) !== i),
-  )
+  const dupes = new Set(courts.map((c) => c.trim().toLowerCase()).filter((c, i, all) => c && all.indexOf(c) !== i))
 
   return (
-    <div className="court-setup">
-      <span className="option-title">
+    <div className="setup-field">
+      <span>
         Courts <span className="muted">(optional)</span>
       </span>
-      {courts.length === 0 && (
-        <p className="muted court-hint">Add courts to show where each match is played.</p>
-      )}
-      {courts.length > 0 && (
-        <ol className="court-list" ref={list}>
-          {courts.map((c, i) => (
-            <li key={i}>
-              <input
-                value={c}
-                maxLength={MAX_COURT_NAME}
-                aria-label={`Court ${i + 1} name`}
-                placeholder={`Court ${i + 1}`}
-                className={dupes.has(c.trim().toLowerCase()) ? 'dupe' : ''}
-                onChange={(e) => set(i, e.target.value)}
-                // Enter in the last box: on to the next court
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter') return
-                  e.preventDefault()
-                  if (i === courts.length - 1 && courts.length < MAX_COURTS) add()
-                  else list.current?.querySelectorAll('input')[i + 1]?.focus()
-                }}
-              />
-              <button
-                className="court-remove"
-                aria-label={`Remove ${c.trim() || `court ${i + 1}`}`}
-                title="Remove"
-                onClick={() => onChange(courts.filter((_, k) => k !== i))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ol>
-      )}
-      {dupes.size > 0 && <p className="muted court-hint">Courts with the same name are combined.</p>}
-      {courts.length < MAX_COURTS && (
-        <button className="text-button add-court" onClick={add}>
-          + Add court
-        </button>
-      )}
+      <ul className="court-chips" ref={list}>
+        {courts.map((c, i) => (
+          <li key={i} className={dupes.has(c.trim().toLowerCase()) ? 'dupe' : ''}>
+            <input
+              value={c}
+              maxLength={MAX_COURT_NAME}
+              // as wide as the name, so short names make small chips
+              size={Math.max(4, c.length || `Court ${i + 1}`.length)}
+              aria-label={`Court ${i + 1} name`}
+              placeholder={`Court ${i + 1}`}
+              onChange={(e) => set(i, e.target.value)}
+              // Enter in the last box: on to the next court
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return
+                e.preventDefault()
+                if (i === courts.length - 1 && courts.length < MAX_COURTS) add()
+                else list.current?.querySelectorAll('input')[i + 1]?.focus()
+              }}
+            />
+            <button aria-label={`Remove ${c.trim() || `court ${i + 1}`}`} title="Remove" onClick={() => onChange(courts.filter((_, k) => k !== i))}>
+              ×
+            </button>
+          </li>
+        ))}
+        {courts.length < MAX_COURTS && (
+          <li className="add">
+            <button onClick={add}>+ Add</button>
+          </li>
+        )}
+      </ul>
+      {courts.length === 0 && <p className="setup-hint">Add courts to show where each match is played.</p>}
+      {dupes.size > 0 && <p className="setup-hint">Courts with the same name are combined.</p>}
     </div>
   )
 }
@@ -385,57 +394,50 @@ function Reveal({ open, children }) {
   )
 }
 
-// Plain-English summary of pool play then flights, or what's wrong with it
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+// "4 groups of 3–4", "1 group of 6"
+function groupText(groups, count, smallest, largest) {
+  if (groups === 1) return `1 group of ${count}`
+  return `${groups} groups of ${smallest === largest ? smallest : `${smallest}–${largest}`}`
+}
+// "2–3 matches each", "1 match each"
+function matchesText(smallest, largest) {
+  return smallest === largest ? `${plural(largest - 1, 'match', 'matches')} each` : `${smallest - 1}–${largest - 1} matches each`
+}
+
+// Knockout: "16-draw · 2 byes"
+function describeKnockout(count) {
+  if (count < 2) return null
+  let size = 2
+  while (size < count) size *= 2
+  const byes = size - count
+  return { summary: [`${size}-draw`, byes ? plural(byes, 'bye', 'byes') : 'no byes'] }
+}
+
+// Groups, then flights: the plan in short, or what's wrong with it
 function describeFlights(count, size, flights, split, w) {
   if (count < 2) return null
-  if (count < flights * 2)
-    return {
-      error: `${flights} playoff brackets need at least ${flights * 2} ${w.many} (2 in each). Choose fewer brackets.`,
-    }
+  if (count < flights * 2) return { error: `${flights} flights need at least ${flights * 2} ${w.many}. Pick fewer flights.` }
   const { groups, smallest, largest } = planGroups(count, size)
-  if (groups === 1 && count > MAX_SINGLE_GROUP)
-    return {
-      error: `One pool works for up to ${MAX_SINGLE_GROUP} ${w.many} (that's already ${(MAX_SINGLE_GROUP * (MAX_SINGLE_GROUP - 1)) / 2} matches). Choose a pool size instead.`,
-    }
-  const pools =
-    groups === 1 ? `1 pool of ${count}` : smallest === largest ? `${groups} pools of ${smallest}` : `${groups} pools of ${smallest}–${largest}`
-  const matchesEach = smallest === largest ? `${largest - 1}` : `${smallest - 1}–${largest - 1}`
+  if (groups === 1 && count > MAX_SINGLE_GROUP) return { error: tooBig(w) }
   const sizes = flightSizes(count, flights, split)
     .map((n, f) => `${FLIGHT_NAMES[f]} ${n}`)
     .join(' · ')
-  return {
-    summary: `${pools} · each ${w.one} plays ${matchesEach} pool matches. Then everyone goes on, ranked by share of games won: ${sizes}.`,
-  }
+  return { summary: [groupText(groups, count, smallest, largest), matchesText(smallest, largest), sizes] }
 }
 
-// Plain-English summary of the group setup, or an error if the groups are too small.
+// Groups, then a knockout (or everyone into one draw): the plan in short, or what's wrong with it
 function describeGroups(count, size, advance, w) {
   if (count < 2) return null
-  const { groups, sizes, smallest, largest } = planGroups(count, size)
-  const pools = advance === 'all'
-  if (groups === 1 && count > MAX_SINGLE_GROUP) {
-    return {
-      error: `One group works for up to ${MAX_SINGLE_GROUP} ${w.many} (that's already ${(MAX_SINGLE_GROUP * (MAX_SINGLE_GROUP - 1)) / 2} matches). Choose a group size instead.`,
-    }
-  }
-  if (!pools && smallest <= advance) {
-    return {
-      error: `Each group needs more than ${advance} ${advance > 1 ? w.many : w.one}. Choose bigger groups or fewer advancing.`,
-    }
-  }
-  const qualifiers = pools ? count : groups * advance
-  const word = pools ? 'pool' : 'group'
-  const groupText =
-    groups === 1
-      ? `1 ${word} of ${count}`
-      : smallest === largest
-        ? `${groups} ${word}s of ${smallest}`
-        : `${groups} ${word}s of ${smallest}–${largest}`
-  const matchesEach = smallest === largest ? `${largest - 1}` : `${smallest - 1}–${largest - 1}`
-  const after = pools
-    ? `Then all ${count} play the Main Draw, seeded by pool results.`
-    : qualifiers < 2
-      ? 'Best record wins; no knockout.'
-      : `Top ${advance} advance to a ${qualifiers}-${w.one} Main Draw.`
-  return { summary: `${groupText} · each ${w.one} plays ${matchesEach} matches. ${after}`, sizes }
+  const { groups, smallest, largest } = planGroups(count, size)
+  const everyone = advance === 'all'
+  if (groups === 1 && count > MAX_SINGLE_GROUP) return { error: tooBig(w) }
+  if (!everyone && smallest <= advance)
+    return { error: `Each group needs more than ${advance} ${advance > 1 ? w.many : w.one}. Pick bigger groups or fewer going through.` }
+  const qualifiers = everyone ? count : groups * advance
+  const after = everyone ? `All ${count} → Main Draw` : qualifiers < 2 ? 'Best record wins' : `Top ${advance} → ${qualifiers}-${w.one} Main Draw`
+  return { summary: [groupText(groups, count, smallest, largest), matchesText(smallest, largest), after] }
 }
+
+const tooBig = (w) =>
+  `One group is for up to ${MAX_SINGLE_GROUP} ${w.many} (already ${(MAX_SINGLE_GROUP * (MAX_SINGLE_GROUP - 1)) / 2} matches). Pick a group size.`

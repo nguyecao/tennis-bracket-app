@@ -443,7 +443,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .card h2, .setup h2, .modal h2, .courts-head h2, .upnext-head h2, .tournament-title h2, .title-input, .celebration-card h2, .cant-connect h2 { font-family: var(--serif); letter-spacing: 0.01em; }
 .card h2 button, .card h2 .text-button { font-family: Inter, system-ui, sans-serif; }
 .setup { max-width: 560px; margin: 0 auto; }
-.setup-who > label { font-weight: 600; }
 
 /* Player list: a numbered column beside the names box */
 .name-editor {
@@ -492,10 +491,6 @@ textarea {
   white-space: pre; /* one name per line, no wrapping, so numbers stay lined up */
 }
 
-.options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; margin-bottom: 1.2rem; }
-.options label { display: flex; gap: 0.5rem; align-items: center; cursor: pointer; }
-.options input { accent-color: var(--focus); width: 1.1rem; height: 1.1rem; }
-.options input:is([type='radio'], [type='checkbox']) { cursor: pointer; } /* same as their labels */
 
 .muted { color: var(--muted); font-weight: 400; }
 .error { color: var(--danger); font-weight: 600; }
@@ -862,29 +857,6 @@ button.resume {
 }
 
 /* ---------- Group stage ---------- */
-.option-title { font-weight: 600; }
-.group-options {
-  display: grid;
-  gap: 0.6rem;
-  min-width: 0;
-  margin: 0.25rem 0 0 1.6rem;
-}
-.group-options label { display: grid; gap: 0.3rem; min-width: 0; font-size: 0.95rem; cursor: default; }
-.group-options select {
-  /* fill the card's width and no more: a select otherwise insists on fitting its longest
-     option, which pushes it off the card on narrow phones (long options get "…") */
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  text-overflow: ellipsis;
-  font: inherit;
-  padding: 0.5rem 0.6rem;
-  border: 2px solid var(--rule-2);
-  border-radius: 8px;
-  background: var(--card);
-  color: var(--ink);
-}
-.group-options p { margin: 0; font-size: 0.9rem; }
 
 /* Tabs: Group Stage / Main Draw */
 .tabs {
@@ -1168,11 +1140,6 @@ button.resume {
 .pl-status.time-line { color: var(--accent); font-weight: 700; white-space: normal; } /* wraps rather than cutting off a court name */
 .pl-record { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--muted); }
 
-/* Tournament name + date in setup */
-.name-date { display: grid; grid-template-columns: 1fr auto; gap: 0 0.75rem; align-items: end; } /* inputs line up even if a label wraps */
-.name-date label { font-weight: 600; }
-.name-date input[type='date'] { min-width: 11rem; }
-@media (max-width: 600px) { .name-date { grid-template-columns: 1fr; } }
 
 /* Date under the tournament name (host can tap it to change) */
 .date-button {
@@ -1498,17 +1465,12 @@ button:not(.player):not(.score-bar):not(:disabled):active { transform: scale(0.9
   white-space: nowrap;
 }
 
-/* Nested setup option (e.g. "Use scores to break ties" under "Keep score") */
-.options .sub-option { margin-left: 1.6rem; font-size: 0.95rem; }
 
 /* Set / game difference columns in group standings */
 .standings .diff-col { width: 3.1rem; }
 .standings td.diff { font-variant-numeric: tabular-nums; color: var(--muted); }
 @media (max-width: 600px) { .standings .diff-col { width: 2.6rem; font-size: 0.7rem; } }
 
-/* Long option labels: keep the checkbox at the top when the text wraps */
-.options label:has(> span) { align-items: flex-start; }
-.options label:has(> span) > input { margin-top: 0.2rem; }
 
 /* Room code + Join: one unit that wraps together, always the same compact size */
 .join-controls { display: flex; gap: 0.5rem; align-items: center; flex: 0 0 auto; }
@@ -1519,17 +1481,115 @@ button:not(.player):not(.score-bar):not(:disabled):active { transform: scale(0.9
     right: justify-content: flex-end; text-align: right;) */
 .join.wrapped { justify-content: center; text-align: center; }
 
-/* Home page: two columns on wide screens (players on the left, options on the right),
-   one column on narrower ones */
+/* ---------- Setup (home page) ----------
+   Left: name, date, info, the list and its order. Right: format, options, courts.
+   Two columns on wide screens, one on narrower ones. */
+.setup-cols { display: grid; gap: 1.4rem; }
+.setup-side { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
+.setup-how { border-top: 1px solid var(--rule); padding-top: 1.3rem; }
+.setup-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; flex-wrap: wrap; }
+.setup-label { font-weight: 600; }
+.setup-field { display: grid; gap: 0.3rem; min-width: 0; }
+.setup-field > span { font-weight: 600; }
+.setup-field .name-input { margin: 0; }
+.setup-hint { margin: 0.35rem 0 0; font-size: 0.88rem; color: var(--muted); }
+.setup-namedate { display: grid; grid-template-columns: 1fr auto; gap: 0.75rem; align-items: end; }
+.setup-namedate input[type='date'] { min-width: 11rem; }
+.setup-add-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; margin: -0.3rem 0 -0.2rem; font-size: 0.9rem; }
+.setup-add-info .text-button { padding-left: 0; font-size: 1rem; }
+.setup-info textarea.info-input { margin: 0.3rem 0 0; }
+.setup-info .text-button { font-weight: 500; }
+.setup-names .name-editor { margin: 0.4rem 0 0; }
+
+/* One choice as a row of pills (Players | Teams, Random | Seeded, Knockout | Groups first),
+   in the style of the tabs. The radio buttons underneath are hidden but still work. */
+.choice {
+  display: inline-flex;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: var(--tint-2);
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+}
+.choice label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.choice label:hover:not(.on) { background: var(--page-tint); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.choice label.on { background: var(--btn); color: var(--on-btn); }
+.choice input { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; } /* the label takes the click */
+.choice label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.choice.small label { padding: 0.22rem 0.75rem; font-size: 0.88rem; }
+.choice.wide { display: grid; grid-template-columns: 1fr 1fr; }
+.choice.wide label { padding: 0.5rem 0.5rem; font-size: 1rem; white-space: normal; text-align: center; }
+.choice.wide small { font-weight: 400; font-size: 0.8rem; opacity: 0.8; }
+
+/* Group options: a shaded box under Groups first */
+.setup-groups { display: grid; gap: 0.75rem; padding: 0.9rem; border-radius: 10px; background: var(--tint-2); border: 1px solid var(--rule); }
+.setup-groups .reveal { margin-top: -0.75rem; } /* cancel the box's row gap while closed */
+.setup-groups .reveal.open { margin-top: 0; }
+.setup-how > .reveal { align-self: stretch; margin-top: -1.1rem; } /* full width; cancel the column's gap while closed */
+.setup-how > .reveal.open { margin-top: 0; }
+.setup-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 0.75rem; }
+.setup-groups .setup-field > span { font-size: 0.95rem; }
+.setup-groups select {
+  /* fill the space and no more: a select otherwise insists on fitting its longest option,
+     which pushes it off the card on narrow phones (long options get "…") */
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 0.45rem 0.55rem;
+  border: 2px solid var(--rule-2);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+}
+.setup-summary { display: flex; flex-wrap: wrap; gap: 0.2rem 0; margin: 0; font-size: 0.88rem; color: var(--muted); }
+.setup-summary span:not(:last-child)::after { content: '·'; margin: 0 0.45rem; color: var(--muted-2); }
+.setup-summary span:first-child { color: var(--ink); font-weight: 600; }
+.setup-how > .setup-summary { margin-top: -0.5rem; }
+
+.setup-checks { display: grid; gap: 0.55rem; }
+.setup-checks label { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; cursor: pointer; }
+.setup-checks input { accent-color: var(--focus); width: 1.1rem; height: 1.1rem; margin: 0; cursor: pointer; }
+.setup-checks input:disabled { cursor: default; }
+.setup-checks label:has(input:disabled) { cursor: default; }
+.setup-note { font-size: 0.88rem; }
+
+/* Courts in setup: one pill per court, the name typed straight in */
+.court-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.court-chips li { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; border: 2px solid var(--rule-2); border-radius: 999px; background: var(--card); }
+.court-chips li:focus-within { border-color: var(--focus); }
+.court-chips li.dupe { border-color: var(--danger); }
+.court-chips input { field-sizing: content; min-width: 3ch; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 0.92rem; padding: 0.3rem 0.1rem 0.3rem 0.75rem; }
+.court-chips li button { border: 0; background: transparent; color: var(--muted); padding: 0.2rem 0.6rem 0.2rem 0.35rem; font-size: 1.05rem; line-height: 1; }
+.court-chips li button:hover, .court-chips li button:focus-visible { color: var(--danger); }
+.court-chips li.add { border-style: dashed; }
+.court-chips li.add button { color: var(--link); font-weight: 600; font-size: 0.92rem; padding: 0.3rem 0.8rem; }
+
+.setup-go { display: grid; gap: 0.5rem; margin-top: auto; }
+.setup-go .error { margin: 0; }
+
+@media (max-width: 600px) {
+  .setup-namedate { grid-template-columns: 1fr; }
+}
 @media (min-width: 880px) {
   .setup { max-width: 1000px; }
-  .setup-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; }
-  .setup-side { display: flex; flex-direction: column; min-width: 0; }
+  .setup-cols { grid-template-columns: 1fr 1fr; gap: 2.5rem; }
   /* the names box grows to match the options column */
-  .setup-who .name-editor { flex: 1; min-height: 14rem; margin-bottom: 0; }
-  .setup-how { padding-left: 1.25rem; margin-left: -1.25rem; border-left: 1px solid var(--rule); }
-  .setup-how > .options:first-child { margin-top: 0; }
-  .setup-how > button.primary.big { margin-top: auto; }
+  .setup-names { flex: 1; display: flex; flex-direction: column; }
+  .setup-who .name-editor { flex: 1; min-height: 14rem; }
+  .setup-how { border-top: 0; padding-top: 0; padding-left: 1.25rem; margin-left: -1.25rem; border-left: 1px solid var(--rule); }
 }
 
 /* Setup: extra options (group settings, score tiebreak) slide open and closed */
@@ -2210,14 +2270,8 @@ button.match-time:hover, button.match-time:focus-visible { background: color-mix
 /* Long court names: the label cuts off with "…" rather than spilling past the match */
 .match-time > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* Players or teams (setup) */
-.entrant-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.1rem; margin-bottom: 0.9rem; }
-.entrant-choice label { display: flex; gap: 0.45rem; align-items: center; cursor: pointer; font-weight: 400; }
-.entrant-choice input { accent-color: var(--focus); width: 1.1rem; height: 1.1rem; margin: 0; cursor: pointer; }
 
-/* ---------- Courts (setup) ---------- */
-.court-setup { display: grid; gap: 0.5rem; margin-bottom: 1.2rem; }
-.court-hint { margin: 0; font-size: 0.9rem; }
+/* ---------- Courts (the Courts panel's edit list) ---------- */
 .court-list {
   list-style: none;
   margin: 0;
@@ -2846,6 +2900,7 @@ body.court-dragging, body.court-dragging * { cursor: grabbing !important; user-s
    backing so phones can scan them */
 [data-theme='dark'] :is(input:not([type='checkbox']):not([type='radio']), textarea, select, .name-editor, .court-remove) { background-color: #111a15; }
 [data-theme='dark'] .qr { background: #fff; padding: 4px; border-radius: 6px; }
+[data-theme='dark'] .court-chips li { background-color: #111a15; } /* same as the other boxes; the name inside is see-through */
 [data-theme='dark'] .ct-empty > span { background: #e6dcc6; color: #13261c; }
 /* Removing a court with a match on it: the row asks first */
 .court-list li.court-confirm {

@@ -68,7 +68,8 @@ export function withSetup(t, state) {
     date: state.date || today(), // not changed in setup = today
     info: state.info.trim(),
     scoring: state.scoring || !!flights, // keep score for this tournament
-    scoreTiebreak: state.scoring && groups && !flights && state.scoreTiebreak,
+    // kept scores always break group ties (sets, then games, after head-to-head)
+    scoreTiebreak: !!state.scoring && groups && !flights,
     courts, // the tournament's courts (may be none)
     matchCourts, // each match's court (only courts that still exist)
     consolation: !flights && state.consolation && (groups || players >= 4),

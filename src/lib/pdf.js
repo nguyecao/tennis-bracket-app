@@ -42,11 +42,7 @@ export async function downloadPdf(t, { name, accent }) {
   }
 
   if (b.groups) {
-    const stage = isPoolPlay(t.advance)
-      ? 'Pool Play'
-      : b.groups.length === 1 && !b.main
-        ? 'Round Robin'
-        : 'Group Stage'
+    const stage = b.groups.length === 1 && !b.main ? 'Round Robin' : 'Group Stage'
     drawGroups(doc, b.groups, t, stage, newPage, sched)
   }
   for (const d of drawsOf(b))

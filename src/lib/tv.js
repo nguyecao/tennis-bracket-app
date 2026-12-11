@@ -1,6 +1,6 @@
 // TV view: what goes on the big screen, page by page. Pure functions, no React.
 import { BYE, roundName, drawsOf } from './bracket'
-import { isPoolPlay, groupWord } from './groups'
+import { groupWord } from './groups'
 
 export const MAX_TALL = 4 // most matches stacked in one column before a draw is split into sections
 // (more than this and the names get too small to read from across a room)
@@ -68,7 +68,7 @@ export function tvPages(t, brackets) {
       const label =
         groups.length <= per
           ? groups.length === 1
-            ? isPoolPlay(t.advance) ? 'Pool Play' : 'Round Robin'
+            ? 'Round Robin'
             : `${word}s`
           : `${word}s ${chunk[0].name}–${chunk.at(-1).name}`
       pages.push({ key: `groups-${i / per}`, label, kind: 'groups', groups: chunk })
@@ -148,7 +148,7 @@ export function stageLine(t, brackets) {
   const { groups, main } = brackets
   if (groups && (!groups.every((g) => g.done) || !main)) {
     if (groups.every((g) => g.done)) return 'Complete'
-    return isPoolPlay(t.advance) ? 'Pool Play' : groups.length === 1 ? 'Round Robin' : 'Group Stage'
+    return groups.length === 1 ? 'Round Robin' : 'Group Stage'
   }
   if (!main) return ''
   if (brackets.flights) {
