@@ -22,6 +22,10 @@ function strings() {
 }
 const STRINGS = strings()
 
+// Just the racquet, frame and handle ends included (measured from the drawing): the logo sizes
+// this box to the letters' cap height, so the racquet runs from their tops to their baseline
+export const RACQUET_BOX = '6.1 2.9 79.6 108.1'
+
 // The drawing as SVG markup, in color (any CSS color, or currentColor to follow the text)
 export function racquetShapes(color = 'currentColor') {
   return (

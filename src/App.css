@@ -393,8 +393,10 @@ header::after {
   letter-spacing: 0.06em;
 }
 .logo-word { display: flex; align-items: baseline; white-space: nowrap; }
-/* The racquet Q: cap height, sitting on the baseline; its handle hangs below like a Q's tail */
-.logo-q { flex: none; width: 0.74em; height: 0.74em; margin: 0 0.05em 0 0.02em; position: relative; top: 0.03em; overflow: visible; color: var(--logo-accent); transition: color 0.2s; }
+/* The racquet Q: exactly as tall as the capitals (Lora's are 0.719em), its box cut to the racquet,
+   sitting on the baseline (a flex item lines up its bottom edge there), so it runs from the tops
+   of the letters to their feet. Width follows from the drawing's shape. */
+.logo-q { flex: none; height: 0.719em; width: auto; aspect-ratio: 79.6 / 108.1; margin: 0 0.07em 0 0.03em; color: var(--logo-accent); transition: color 0.2s; }
 .logo-net {
   display: flex;
   align-items: center;

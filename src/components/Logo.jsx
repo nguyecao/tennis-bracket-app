@@ -1,5 +1,5 @@
 import { BRAND } from '../lib/brand'
-import { racquetShapes } from '../lib/racquet'
+import { RACQUET_BOX, racquetShapes } from '../lib/racquet'
 
 const RACQUET = { __html: racquetShapes() } // currentColor: the theme's accent, set in App.css
 
@@ -11,7 +11,7 @@ export default function Logo({ as: Tag = 'div', className = '' }) {
       {/* read out as the label above, not letter by letter */}
       <span className="logo-word" aria-hidden="true">
         BRAC
-        <svg className="logo-q" viewBox="0 0 100 100" dangerouslySetInnerHTML={RACQUET} />
+        <svg className="logo-q" viewBox={RACQUET_BOX} dangerouslySetInnerHTML={RACQUET} />
         UET
       </span>
       <span className="logo-net" aria-hidden="true">
