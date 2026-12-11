@@ -24,8 +24,8 @@ export function QrCode({ text }) {
   )
 }
 
-// Large QR code + room code + copyable link, in a popup
-function QrModal({ room, onClose }) {
+// Large QR code + room code + copyable link, in a popup (from the QR card, or the host's Live card)
+export function QrModal({ room, onClose }) {
   const [copied, setCopied] = useState(false)
   const link = roomLink(room)
 

@@ -9,7 +9,8 @@ import { useHistory, useUndoKeys } from '../lib/history'
 import Header from './Header'
 import Footer from './Footer'
 import Modal from './Modal'
-import LiveControls from './LiveControls'
+import { useLiveRoom, LiveCard } from './LiveControls'
+import ThemePicker from './ThemePicker'
 import Setup from './Setup'
 import Tournament from './Tournament'
 import UndoRedo, { undoPlacement } from './UndoRedo'
@@ -115,27 +116,35 @@ export default function Host({ startAtHome = false }) {
   const clearResults = () => change(withoutResults(tournament), 'Clear results')
   const newTournament = () => update({ tournament: null })
 
+  // The live room runs here, whichever page is showing (not on the home page, as before).
+  const live = useLiveRoom({
+    room: home ? null : state.room,
+    roomSince: state.roomSince,
+    lastRoom: state.lastRoom,
+    tournament,
+    theme: theme.id,
+    onRoomChange: changeRoom,
+    cheers: state.cheers,
+    scoring: scoringId,
+  })
+  const liveCard = (
+    <LiveCard
+      room={state.room}
+      status={live.status}
+      viewers={live.viewers}
+      onGoLive={live.goLive}
+      onStop={() => changeRoom(null)}
+      cheers={state.cheers}
+      onCheersChange={(cheers) => update({ cheers })}
+    />
+  )
+
   return (
     <div className={`app${showBracket && undoPlacement === 'float' ? ' has-undo-float' : ''}`}>
-      <Header theme={theme} onThemeChange={setTheme}>
-        {/* Two groups that wrap as units where they can: the live room, then the tournament */}
-        {!home && (
-          <div className="action-group">
-          <LiveControls
-            room={state.room}
-            roomSince={state.roomSince}
-            lastRoom={state.lastRoom}
-            tournament={tournament}
-            theme={theme.id}
-            onRoomChange={changeRoom}
-            cheers={state.cheers}
-            scoring={scoringId}
-            onCheersChange={(cheers) => update({ cheers })}
-          />
-          </div>
-        )}
+      {/* The tournament's buttons and the theme menu. The live room's are in its card, by the title. */}
+      <Header>
         {showBracket && (
-          <div className="action-group">
+          <>
             {undoPlacement === 'top' && <UndoRedo history={history} />}
             <button
               onClick={() =>
@@ -160,9 +169,11 @@ export default function Host({ startAtHome = false }) {
             >
               New<span className="wide-only"> tournament</span>
             </button>
-          </div>
+          </>
         )}
+        <ThemePicker theme={theme} onChange={setTheme} />
       </Header>
+      {live.extras}
 
       {showBracket ? (
         <Tournament
@@ -181,23 +192,28 @@ export default function Host({ startAtHome = false }) {
           onQueue={setQueue}
           defaultName={theme.defaultName}
           shareRoom={state.room}
+          live={liveCard}
           focus={focus}
         />
       ) : (
-        <Setup
-          state={state}
-          update={update}
-          defaultName={theme.defaultName}
-          onGenerate={(t) =>
-            guard(
-              'Replace your bracket?',
-              'You have a bracket with results saved. Generating a new one will replace it.',
-              'Replace',
-              () => start(t)
-            )
-          }
-          onResume={tournament ? () => setHome(false) : null}
-        />
+        <>
+          {/* Live while setting up the next tournament: the room stays open, so Stop stays to hand */}
+          {state.room && !home && <div className="setup-live">{liveCard}</div>}
+          <Setup
+            state={state}
+            update={update}
+            defaultName={theme.defaultName}
+            onGenerate={(t) =>
+              guard(
+                'Replace your bracket?',
+                'You have a bracket with results saved. Generating a new one will replace it.',
+                'Replace',
+                () => start(t)
+              )
+            }
+            onResume={tournament ? () => setHome(false) : null}
+          />
+        </>
       )}
 
       {showBracket && undoPlacement === 'float' && <UndoRedo history={history} floating />}

@@ -401,15 +401,13 @@ header::after {
 /* The action buttons: their own row below the header's rule, above the tournament title,
    left-aligned (wrapping onto more rows on narrow screens) */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: -0.4rem 0 1.4rem; }
-.actions:empty { display: none; } /* e.g. the setup page: no extra space under the header */
-.action-group { display: flex; flex-wrap: wrap; align-items: center; gap: inherit; min-width: 0; }
+.actions > .dropdown { margin-left: auto; } /* the theme menu: always at the right end of the row */
 /* Medium screens: the short labels ("Stop", "Clear", "New"), so the buttons fit on one row */
 @media (max-width: 940px) {
   .actions .wide-only { display: none; }
 }
 .pill-eye { display: none; width: 1.05em; height: 1.05em; margin-left: 0.25em; vertical-align: -0.17em; fill: none; stroke: currentColor; stroke-width: 2.2; }
-/* Phones: the room pill shows an eye for "watching". On the narrowest screens the buttons flow
-   freely (two even rows rather than a lone button), and "Copy link" is just "Copy". */
+/* Phones: the room pill shows an eye for "watching" */
 /* Text for screen readers only */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .pill-watch-sr { display: none; }
@@ -417,12 +415,6 @@ header::after {
   .pill-watch { display: none; }
   .pill-watch-sr { display: inline; } /* the eye says "watching" on screen; this says it aloud */
   .pill-eye { display: inline-block; }
-}
-@media (max-width: 440px) {
-  .action-group { display: contents; }
-}
-@media (max-width: 400px) {
-  .copy-link-word { display: none; }
 }
 
 button {
@@ -696,6 +688,8 @@ textarea {
   .pill.live::before { animation: none; }
 }
 .pill.offline { background: var(--danger); color: #fff; }
+.stop-button { display: inline-flex; align-items: center; gap: 0.35rem; }
+.stop-icon { width: 0.85em; height: 0.85em; fill: currentColor; }
 
 .notice { color: var(--on-page); text-align: center; font-size: 1.1rem; margin-top: 3rem; }
 
@@ -1230,7 +1224,7 @@ button.resume {
 }
 /* Name and date on top, tabs at the bottom, lined up with the bottom of the QR card */
 .title-main {
-  flex: 1 1 auto;
+  flex: 1 1 20rem; /* a long name wraps, rather than pushing the card below */
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1238,7 +1232,7 @@ button.resume {
   align-items: flex-start;
 }
 .title-main .tabs { margin-bottom: 0; }
-.title-row .qr-card { align-self: flex-start; }
+.title-row .qr-card, .title-row .live-card { align-self: flex-start; }
 
 .qr-card {
   display: flex;
@@ -1258,12 +1252,67 @@ button.resume {
 .qr-card-hint { font-size: 0.8rem; color: var(--muted); }
 @media (hover: hover) { .qr-card:hover { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2); } }
 
-@media (max-width: 600px) {
-  .title-main { display: contents; } /* phones: name, then QR card, then tabs */
+@media (max-width: 860px) {
+  /* once the card no longer fits beside the name: name, then the card, then tabs */
+  .title-main { display: contents; }
   .title-main .tournament-title { order: 1; margin-bottom: 0; flex-basis: 100%; } /* full width: tabs and QR always go below */
-  .title-row .qr-card { order: 2; }
-  .qr-card { width: 100%; }
+  .title-row .qr-card, .title-row .live-card { order: 2; }
+  .qr-card, .live-card { width: 100%; }
+  .title-row .tab-row { order: 3; flex-basis: 100%; }
+}
+@media (max-width: 600px) {
   .qr-card .qr { width: 92px; }
+}
+
+/* The host's Live card, beside the tournament name (where viewers see the QR card): the QR code
+   and room pill on top, the room's buttons below. Not live: a short line and Go live. */
+.live-card {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.55rem 0.75rem 0.7rem 0.55rem;
+  border-radius: 12px;
+  border-top: 4px solid var(--stripe);
+  background: var(--card);
+  color: var(--ink);
+}
+.live-top { display: flex; align-items: center; gap: 0.8rem; }
+.live-qr { flex-shrink: 0; padding: 0; border: 0; border-radius: 4px; line-height: 0; }
+.live-qr .qr { width: 96px; margin: 0; border: 0; border-radius: 4px; }
+@media (hover: hover) { .live-qr:hover .qr { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); } }
+.live-info { display: grid; justify-items: start; gap: 0.35rem; min-width: 0; }
+.live-info strong { color: var(--heading); }
+.live-hint { font-size: 0.8rem; color: var(--muted); }
+.live-card .pill { display: inline-flex; align-items: center; gap: 0.45rem; max-width: 100%; border: 0; padding: 0.4rem 0.8rem; font-size: 0.85rem; white-space: nowrap; }
+.live-card .pill.live::before { margin-right: 0; }
+.live-card .pill:hover { filter: brightness(1.15); }
+.pill-text { overflow: hidden; text-overflow: ellipsis; }
+.pill-copy { flex-shrink: 0; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; opacity: 0.75; }
+/* Stop, TV and Cheers share the card's width, under a fine rule */
+.live-buttons { display: flex; gap: 0.5rem; padding-top: 0.65rem; border-top: 1px solid var(--rule); }
+.live-buttons button {
+  flex: 1 1 auto;
+  justify-content: center;
+  border-color: var(--rule-2);
+  color: var(--ink);
+  padding: 0.4rem 0.8rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.live-buttons button:hover, .live-buttons button:focus-visible { border-color: var(--focus); background: var(--tint-2); }
+.live-card .cheers-toggle.off .switch { background: var(--rule-2); }
+.live-card .cheers-toggle.off { opacity: 1; color: var(--muted); }
+/* Not live yet */
+.live-card.live-off { display: flex; align-items: center; gap: 1rem; max-width: 420px; padding: 0.75rem 0.9rem; }
+.live-off-text { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
+.live-off-text strong { font-size: 1rem; color: var(--heading); }
+.go-live { flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.5rem; }
+.go-live::before { content: ''; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #ff3b30; }
+/* Live while the next tournament is being set up: the card sits above the setup page */
+.setup-live { display: flex; justify-content: center; margin-bottom: 1rem; }
+@media (max-width: 600px) {
+  .live-qr .qr { width: 84px; }
+  .live-card.live-off { max-width: none; }
+  .live-buttons button { padding: 0.4rem 0.5rem; font-size: 0.85rem; }
 }
 
 /* Loading / waiting messages gently fade in and out */
@@ -1402,7 +1451,7 @@ button.resume {
 @keyframes pop { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* Messages that appear (group complete, ties, your-room notice) and the QR card ease in */
-.notice-bar, .tie-note, .qr-card { animation: fade-up 0.3s ease-out; }
+.notice-bar, .tie-note, .qr-card, .live-card { animation: fade-up 0.3s ease-out; }
 @keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* Picking a winner: the color change eases instead of snapping */
@@ -1418,7 +1467,7 @@ button:not(.player):not(.score-bar):not(:disabled):active { transform: scale(0.9
 @media (prefers-reduced-motion: reduce) {
   .tab-pill.sliding { transition: none; }
   .tab-panel, .dropdown-menu, .modal[open], .modal[open]::backdrop, .champ,
-  .player-row.followed .star, .notice-bar, .tie-note, .qr-card { animation: none; }
+  .player-row.followed .star, .notice-bar, .tie-note, .qr-card, .live-card { animation: none; }
   button:not(.player):not(.score-bar):not(:disabled):active { transform: none; }
 }
 
@@ -1590,7 +1639,7 @@ button:not(.player):not(.score-bar):not(:disabled):active { transform: scale(0.9
 }
 @media (max-width: 600px) {
   /* phones: the tabs shrink to fit beside the button, on one line */
-  .tab-row { order: 3; flex-basis: 100%; flex-wrap: nowrap; min-width: 0; }
+  .tab-row { flex-wrap: nowrap; min-width: 0; }
   .tab-row .tabs { flex-shrink: 1; min-width: 0; }
 }
 @media (max-width: 420px) {
@@ -1747,7 +1796,7 @@ body:has(.cheer-fab) .app { padding-bottom: 7rem; } /* so the button never hides
 }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 
-/* Host's Cheers on/off switch in the header */
+/* Host's Cheers on/off switch, in the Live card */
 .cheers-toggle { display: inline-flex; align-items: center; gap: 0.4rem; }
 .cheers-toggle .switch {
   position: relative;
@@ -2502,6 +2551,13 @@ body.arrange-dragging, body.arrange-dragging * { cursor: grabbing !important; }
   .panels.pair .upnext-actions { display: flex; grid-column: 2; justify-content: flex-start; }
   .panels.pair .upnext-actions > .upnext-order { margin-left: auto; }
   .panels.pair .upnext-match b { white-space: normal; }
+}
+/* Full screen: Up next takes at most half the card. With too few courts to fill their half,
+   the courts sit in the middle of it rather than against the left edge. */
+@media (min-width: 1200px) {
+  .panels.pair { grid-template-columns: min(max(50%, calc(var(--courts) * 124px + (var(--courts) - 1) * 0.9rem + 1.4rem)), 62%) minmax(0, 1fr); }
+  /* no wider than one row of the courts needs, centred; with more courts it fills the half as before */
+  .panels.pair .courts-grid { max-width: calc(var(--courts) * 124px + (var(--courts) - 1) * 0.9rem); margin-inline: auto; }
 }
 /* A panel's body slides open and closed (the row grows from 0fr to 1fr), so the draw below
    glides into place. Once closed it's hidden, so its courts stop animating. */

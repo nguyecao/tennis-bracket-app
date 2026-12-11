@@ -20,6 +20,7 @@ import { CourtDock, CourtsPanel, CourtSheet, CourtsEditor, useMatchDrag, useNow,
 // Tabs: [Group Stage] · Main Draw · Players. Leave out onPick / onReorder for a read-only (viewer) view.
 // defaultName: shown when the tournament has no name (depends on the theme).
 // shareRoom: live room code, if any; shows a QR code people can scan to watch.
+// live (host): the Live card (Go live, or the QR code and the room's buttons), shown instead.
 // onScore (host): save a match score; only used when the tournament keeps score.
 // onScoringChange (host): told which match's score box is open (or null), so viewers can hold
 // that match's alerts until the score is in. hostScoring (viewer): that match id, from the host.
@@ -40,6 +41,7 @@ export default function Tournament({
   onScore,
   defaultName,
   shareRoom,
+  live = null,
   onScoringChange,
   hostScoring = null,
   preview = false,
@@ -292,7 +294,7 @@ export default function Tournament({
 
   return (
     <>
-      {/* Left: name, date and tabs. Right: QR code (when live). Stacks on phones. */}
+      {/* Left: name, date and tabs. Right: the Live card (host) or QR code. Stacks on phones. */}
       {(!preview || groups) && (
       <div className="title-row">
         <div className="title-main">
@@ -367,7 +369,7 @@ export default function Tournament({
             )}
           </div>
         </div>
-        {shareRoom && !preview && <QrCard room={shareRoom} />}
+        {!preview && (live ?? (shareRoom && <QrCard room={shareRoom} />))}
       </div>
       )}
 

@@ -3,6 +3,7 @@ import { useViewer } from '../lib/live'
 import { useTheme, findTheme } from '../lib/theme'
 import { savedRoom } from '../lib/storage'
 import Header from './Header'
+import ThemePicker from './ThemePicker'
 import Footer from './Footer'
 import { TvSetup, TvIcon } from './TvSetup'
 import Tournament from './Tournament'
@@ -43,9 +44,10 @@ export default function Viewer({ code, onLeave, onHost }) {
 
   return (
     <div className="app">
-      <Header theme={theme} onThemeChange={setTheme} hostTheme={hostTheme}>
+      <Header>
         <span className={`pill ${status}`}>
-          Room {code} ·{' '}
+          <span className="wide-only">Room </span>
+          {code} ·{' '}
           {stuck ? "Can't connect" : <span className={status === 'live' ? '' : 'loading'}>{LABELS[status]}</span>}
         </span>
         {tournament && (
@@ -55,6 +57,7 @@ export default function Viewer({ code, onLeave, onHost }) {
           </button>
         )}
         <button onClick={onLeave}>Leave</button>
+        <ThemePicker theme={theme} onChange={setTheme} hostTheme={hostTheme} />
       </Header>
 
       {ownRoom && status !== 'live' && (
