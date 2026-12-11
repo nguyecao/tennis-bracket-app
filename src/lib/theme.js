@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { racquetIcon } from './racquet'
 
 // Color themes. Colors live in App.css under [data-theme='...'].
 // defaultName: what an unnamed tournament is called on this theme.
@@ -26,8 +27,29 @@ function saved() {
   }
 }
 
-const favicon = (emoji) =>
-  `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${emoji}</text></svg>`
+// The browser tab's icon (and a phone's home-screen icon): the logo's racquet in the theme's
+// colors (--icon-tile and --logo-accent in App.css). An SVG straight away; then a PNG, which
+// every browser shows (Safari doesn't show SVG icons) and phones use for the home screen.
+let iconTurn = 0
+function setIcons() {
+  const css = getComputedStyle(document.documentElement)
+  const svg = racquetIcon(css.getPropertyValue('--icon-tile').trim(), css.getPropertyValue('--logo-accent').trim())
+  const svgUrl = `data:image/svg+xml,${encodeURIComponent(svg)}`
+  const icon = document.querySelector("link[rel='icon']")
+  icon?.setAttribute('href', svgUrl)
+  const turn = ++iconTurn // a quick change of theme: only the latest one's PNG is used
+  const img = new Image()
+  img.onload = () => {
+    if (turn !== iconTurn) return
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 180
+    canvas.getContext('2d').drawImage(img, 0, 0, 180, 180)
+    const png = canvas.toDataURL('image/png')
+    icon?.setAttribute('href', png)
+    document.querySelector("link[rel='apple-touch-icon']")?.setAttribute('href', png)
+  }
+  img.src = svgUrl
+}
 
 // Returns the full theme object ({ id, name, emoji }) and a setter that takes an id.
 // persist: false (viewers) = follow the host's theme without changing your own saved choice.
@@ -37,7 +59,7 @@ export function useTheme({ persist = true } = {}) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme.id
-    document.querySelector("link[rel='icon']")?.setAttribute('href', favicon(theme.emoji))
+    setIcons()
     // Tint the phone's browser bar to match the page background
     const bar = getComputedStyle(document.documentElement).getPropertyValue('--surround').trim()
     document.querySelector("meta[name='theme-color']")?.setAttribute('content', bar)

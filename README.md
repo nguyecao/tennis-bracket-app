@@ -26,7 +26,7 @@ Enter 2–128 names and generate a single-elimination bracket. No database — e
 - **Cheers** (live rooms): viewers and the host tap the 👏 button to send 👏 🔥 😮 🎉 or the theme's emoji, which float up everyone's screen. Each person gets 5 quick cheers, then one every 2 seconds (the host enforces this too). The host can switch cheers off with the Cheers switch.
 - **Download PDF** (right of the tabs): downloads a printable draw sheet of the bracket as it stands, with group tables and results. Hosts and viewers can both download it.
 - **Players** tab: every player's status and record. Tap ★ to highlight players across the bracket (saved on this device only).
-- Pick a theme from the menu in the header: **Default** (the Clubhouse look: beige, dark green and clay, with green hard courts), **Dark** (the same look at night: deep green-black with cream text), **Forest** 🌲 (deep green page, parchment cards, gold buttons), **Timber** 🪵 (walnut brown page, parchment cards), **Ocean** 🌊 (navy page, ivory cards, gold), **Strawberry** (green and purple, grass courts), **Kangaroo** (blues, blue hard courts), **Liberty** (blue and yellow, blue courts in a green surround) or **Vino** (brick and green, clay courts). Each browser remembers its own choice. The logo and headings use Lora; everything else uses Inter.
+- Pick a theme from the menu in the header: **Default** (the Clubhouse look: beige, dark green and clay, with green hard courts), **Dark** (the same look at night: deep green-black with cream text), **Forest** 🌲 (deep green page, parchment cards, gold buttons), **Timber** 🪵 (walnut brown page, parchment cards), **Ocean** 🌊 (navy page, ivory cards, gold), **Strawberry** (green and purple, grass courts), **Kangaroo** (blues, blue hard courts), **Liberty** (blue and yellow, blue courts in a green surround) or **Vino** (brick and green, clay courts). Each browser remembers its own choice. The logo and headings use Lora; everything else uses Inter. The logo's Q is a racquet in the theme's accent color, and the browser tab's icon (and a phone's home-screen icon) is that racquet in the theme's colors.
 - **Go live** asks for a 6-character room code: keep the random one, shuffle 🔀 for another, or type your own (e.g. ACES26). The app checks nobody else is live with that code first and tells you if it's taken. Codes can't be reserved: once you stop sharing, anyone can use yours. Go live suggests the code you used last time. If another device goes live with it while you're away (say you closed the tab without stopping), that device keeps it: when you come back, the app checks the room, tells you, stops sharing the old code and asks for a new one. Two hosts never share a code: a live host checks about once a minute, and if two ever hold the same code, the one that went live with it last keeps it. Everything live sits in the **Live card** beside the tournament name (between the name and the tabs on narrow screens): Go live, then the QR code, the room pill (room code and how many are watching; tap it to copy a viewer link), Stop, TV and the Cheers switch. Clear and New stay in the row under the header, with the theme menu at its right end (on every page). Anyone who opens it (or types the code under "Watching someone else's bracket?") sees results the moment you click them. Viewers can't change anything. The QR code opens the same viewer link (tap it to enlarge); viewers see it in a QR card in the same spot. While live, the host's screen is kept awake where the browser supports it.
 
 ## How live rooms work (no database)
@@ -84,8 +84,9 @@ src/
     TournamentInfo.jsx    tournament info under the title (+ host's edit box)
     TimeEditor.jsx        host's box for setting a match's time and court
     QrShare.jsx           QR code card + enlarged view
-    Modal.jsx             confirmation dialogs
-    Logo.jsx              the Bracquet.net logo (header and footer)
+    Modal.jsx             pop-ups: a title band, the body, then the buttons
+    useExit.js            closing animations for pop-ups and menus
+    Logo.jsx              the Bracquet.net logo, its Q a racquet (header, footer, TV)
     TvView.jsx            the TV view (big screen at the venue)
     TvSetup.jsx           how to open the TV view, and the TV icon
     UpNext.jsx            host's Up next panel: start, drag or schedule what's coming up
@@ -103,7 +104,8 @@ src/
     live.js               PeerJS rooms: useHost / useViewer hooks
     names.js              parse + validate the name list
     storage.js            useSavedState: state saved to localStorage
-    theme.js              theme list + useTheme (colors live in App.css)
+    theme.js              theme list + useTheme (colors live in App.css), and the tab icon
+    racquet.js            the racquet drawing: the logo's Q and the tab icon
     scores.js             score format + who won from a score
     players.js            per-player status and records
     follow.js             ★ highlights (per device)

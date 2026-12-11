@@ -45,7 +45,7 @@ Tennis bracket app (formerly TENNiiS.net). Vite + React 19 SPA, no backend yet (
   - `roland-garros` = Vino
 - Check visual changes in every theme, on desktop and at phone width (~390px).
 - Fonts: Lora for the logo and headings, Inter for the rest.
-- Logo: BRAC**Q**UET with the Q in `--logo-accent`.
+- Logo: BRAC**Q**UET with the Q drawn as a racquet (`lib/racquet.js`) in `--logo-accent`. The tab icon is the same racquet on `--icon-tile`.
 - TV view: a 1920×1080 stage scaled to the screen; text uses `Fit` so it shrinks instead of clipping.
 
 ## Conventions

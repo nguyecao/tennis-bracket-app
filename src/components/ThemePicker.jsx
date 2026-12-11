@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { THEMES } from '../lib/theme'
+import { useExit } from './useExit'
 
 // Custom dropdown (instead of the OS <select>) so it matches the app.
 // Keyboard: arrows move, Enter/Space picks, Escape closes.
@@ -9,6 +10,7 @@ export default function ThemePicker({ theme: current, onChange, hostTheme }) {
   const [active, setActive] = useState(0) // highlighted option
   const ref = useRef(null)
   const menuRef = useRef(null)
+  const menuExit = useExit(menuRef) // the menu folds away when it closes
 
   // Close when clicking anywhere else
   useEffect(() => {
@@ -82,7 +84,7 @@ export default function ThemePicker({ theme: current, onChange, hostTheme }) {
       </button>
 
       {open && (
-        <ul ref={menuRef} className="dropdown-menu" role="listbox" aria-label="Theme">
+        <ul ref={menuExit} className="dropdown-menu" role="listbox" aria-label="Theme">
           {THEMES.map((t, i) => (
             <li
               key={t.id}

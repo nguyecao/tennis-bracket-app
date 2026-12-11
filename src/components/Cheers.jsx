@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useExit } from './useExit'
 import { BURST, cheerName, myAllowance, onCheer, showCheer } from '../lib/cheers'
 
 const MAX_ON_SCREEN = 15 // beyond this, cheers are grouped into one big "×N" emoji
@@ -102,6 +103,7 @@ export function CheerButton({ tray, onSend }) {
   const box = useRef(null)
   const toggle = useRef(null)
   const tray1 = useRef(null) // first emoji, focused when the tray opens
+  const trayExit = useExit() // the tray shrinks back into the button when it closes
 
   // While refilling, update the dots and the ring on every frame so they fill smoothly.
   // Stops as soon as all cheers are back.
@@ -151,7 +153,7 @@ export function CheerButton({ tray, onSend }) {
     <>
       <div className="cheer-fab" ref={box}>
         {open && (
-          <div className="cheer-tray" role="group" aria-label="Send a cheer">
+          <div className="cheer-tray" ref={trayExit} role="group" aria-label="Send a cheer">
             {/* How many cheers are left: shown once some are used, one dot per cheer */}
             {refilling && (
               <div className="cheer-meter" aria-live="polite">

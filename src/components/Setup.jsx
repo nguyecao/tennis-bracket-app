@@ -152,7 +152,7 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
             </div>
           </div>
 
-          <div>
+          <div className="setup-order">
             <div className="setup-row">
               <span className="setup-label">Order</span>
               <Choice
@@ -166,7 +166,10 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
                 ]}
               />
             </div>
-            {mode === 'rank' && <p className="setup-hint">Top of the list is the 1st seed.</p>}
+            {/* Slides open under the choice, like the other extra options */}
+            <Reveal open={mode === 'rank'}>
+              <p className="setup-hint">Top of the list is the 1st seed.</p>
+            </Reveal>
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Modal from './Modal'
+import { useExit } from './useExit'
 import { MAX_COURTS, MAX_COURT_NAME, nextCourtName } from '../lib/courts'
 import { courtListProblem, elapsed, placeProblem, shortNames } from '../lib/onCourt'
 import { formatTime } from '../lib/times'
@@ -587,8 +588,9 @@ export function useMatchDrag({ check, describe, onDrop, onBegin, onEnd, idle = '
 // (data-court); the Up next list works like the panel's (data-upnext). courts: [] to leave the
 // courts out; upNext: the list to show, or null to leave it out.
 export function CourtDock({ courts, board, upNext = null }) {
+  const exitRef = useExit() // fades away after the drop
   return createPortal(
-    <div className="court-dock" role="presentation">
+    <div className="court-dock" ref={exitRef} role="presentation">
       {courts.length > 0 && (
       <div className="court-dock-part">
       <p className="court-dock-title">Drop on a court</p>

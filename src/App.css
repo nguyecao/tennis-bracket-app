@@ -2,14 +2,16 @@
    Page:   --surround (background), --on-page (text, rules and outline buttons on it), --page-tint
            (hover wash on it), --scheme (light/dark, for the date picker's icon)
    Cards:  --card, --rule / --rule-2 (borders, light / stronger), --tint / --tint-2 (soft fills),
-           --ink (text), --muted / --muted-2 (secondary text), --stripe (card top rule)
+           --ink (text), --muted / --muted-2 (secondary text), --stripe (the TV's Results label)
    Draw:   --court (match boxes), --court-dark, --line (text on the boxes), --muted-on-court,
            --ball / --on-ball (a winner), --path (winner lines), --bracket-line, --accent (round
            names, small labels), --follow (★ highlights), --live (on court now)
    Buttons: --btn / --on-btn (main buttons, the selected tab)
    Courts:  --surface (the court outside the lines), --surface-in (inside them), --surface-pattern
             (e.g. grass stripes), --tag (name tags on a court)
-   Logo:    --logo-accent */
+   Logo:    --logo-accent (the racquet Q), --icon-tile (behind the racquet in the browser tab's icon)
+   Club Social look: --shadow (cards float on a soft shadow, no top rule), --head (the band behind
+            a pop-up's title), --dot (the dot before round names) */
 :root,
 [data-theme='default'],
 [data-theme='classic'] {
@@ -46,6 +48,7 @@
   --surface-pattern: none;
   --tag: #1b4332;
   --logo-accent: #c0582b;
+  --icon-tile: var(--surround); /* the page color, so the tab icon looks like the logo on the header */
   --divider: rgba(243, 236, 220, 0.3); /* between the two players in a match */
   --current-round: rgba(27, 67, 50, 0.06); /* behind the round being played */
   --heading: var(--court-dark); /* headings on cards */
@@ -56,7 +59,9 @@
   --rail-border: #e6dcc6;
   --cheer: #1b4332; /* the Cheer button: dark, so the yellow and orange emoji pop */
   --cheer-ring: transparent; /* a ring where the button needs to stand apart from the page */
-  --shadow: 0 1px 0 rgba(27, 67, 50, 0.04), 0 10px 26px -16px rgba(27, 67, 50, 0.35);
+  --shadow: 0 0 0 1px rgba(27, 67, 50, 0.05), 0 1px 2px rgba(27, 67, 50, 0.05), 0 10px 28px -14px rgba(27, 67, 50, 0.28);
+  --head: color-mix(in srgb, var(--tint) 75%, var(--card));
+  --dot: var(--follow);
 }
 /* The four tournament themes: their own page color, white cards */
 [data-theme='wimbledon'],
@@ -81,7 +86,8 @@
   --current-round: color-mix(in srgb, var(--court) 15%, transparent);
   --rail: var(--court-dark);
   --rail-border: transparent;
-  --shadow: none;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 12px 30px -16px rgba(0, 0, 0, 0.45);
+  --dot: color-mix(in srgb, var(--accent) 55%, var(--card)); /* their highlight colors are too bright on white */
 }
 [data-theme='wimbledon'] {
   /* Strawberry: Wimbledon's green and purple, grass courts.
@@ -377,7 +383,7 @@ header::after {
   pointer-events: none;
 }
 
-/* The logo: BRACQUET in a serif, the Q in italics and the accent color, ".NET" set between two rules below */
+/* The logo: BRACQUET in a serif, the Q drawn as a racquet in the accent color, ".NET" set between two rules below */
 .logo {
   display: inline-flex;
   flex-direction: column;
@@ -386,7 +392,9 @@ header::after {
   font: 700 2rem/1 var(--serif);
   letter-spacing: 0.06em;
 }
-.logo-accent { color: var(--logo-accent); font-style: italic; letter-spacing: 0.02em; transition: color 0.2s; }
+.logo-word { display: flex; align-items: baseline; white-space: nowrap; }
+/* The racquet Q: cap height, sitting on the baseline; its handle hangs below like a Q's tail */
+.logo-q { flex: none; width: 0.74em; height: 0.74em; margin: 0 0.05em 0 0.02em; position: relative; top: 0.03em; overflow: visible; color: var(--logo-accent); transition: color 0.2s; }
 .logo-net {
   display: flex;
   align-items: center;
@@ -428,15 +436,23 @@ button {
   padding: 0.5rem 1rem;
   border-radius: 999px;
 }
-button.primary { background: var(--btn); border-color: var(--btn); color: var(--on-btn); font-weight: 600; }
+/* Main buttons sit on a soft shadow of their own color, so they read as the thing to press */
+button.primary {
+  background: var(--btn);
+  border-color: var(--btn);
+  color: var(--on-btn);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 6px 14px -8px color-mix(in srgb, var(--btn) 80%, #000);
+}
+button.primary:disabled { box-shadow: none; }
 button.big { width: 100%; padding: 0.8rem; font-size: 1.1rem; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* Cards (Club Social): rounded, no top rule, lifted off the page by a soft shadow */
 .setup, .card {
   background: var(--card);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 1.5rem;
-  border-top: 4px solid var(--stripe);
   box-shadow: var(--shadow);
 }
 /* Headings: the logo's serif */
@@ -457,6 +473,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   background: var(--card);
 }
 .name-editor:focus-within { border-color: var(--focus); }
+/* A soft glow round the box being typed in */
+.name-editor:focus-within, .court-chips li:focus-within,
+:is(.name-input, .link-box, textarea.info-input, .time-field input, .time-field select, .code-input, .score-table input, .join input, .setup-groups select):focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent);
+}
 .line-numbers {
   /* sits over the left edge of the box so only the box decides the height */
   position: absolute;
@@ -504,6 +525,15 @@ textarea {
   flex-wrap: wrap;
   color: var(--heading);
 }
+/* A fine rule runs on from a section's title to the card's edge */
+.card > h2::after {
+  content: '';
+  order: 1;
+  flex: 1 1 3rem;
+  height: 1px;
+  background: var(--rule);
+}
+.card > h2 > .clear-highlights { order: 2; }
 .champ {
   background: var(--btn);
   color: var(--on-btn);
@@ -533,12 +563,17 @@ textarea {
   background: var(--current-round);
 }
 .round h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
   margin: 0 0 0.75rem;
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--accent);
 }
+/* Each round's name starts with a small dot */
+.round h3::before { content: ''; flex: none; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--dot); }
 .matches { flex: 1; display: flex; flex-direction: column; }
 
 /* Bracket lines */
@@ -644,6 +679,10 @@ textarea {
 .player .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .player.empty { color: var(--muted-on-court); font-style: italic; }
 .player.won, .player.won:hover, .player.won:active { background: var(--ball); color: var(--on-ball); font-weight: 600; }
+/* The winner is a chip inset in the match box, rounded on all four corners: a ring of the box's
+   own color inside its edge, and no divider line beside it (the box's color fills that too) */
+.match > .player.won { border-radius: 8px; box-shadow: inset 0 0 0 2px var(--court); }
+.match > .player.won + :is(.player, .score-bar), .match > .player + .player.won { border-top-color: var(--court); }
 .player.lost { color: var(--muted-on-court); }
 .player.lost .name { text-decoration: line-through; } /* only the name, not seed or scores */
 
@@ -710,22 +749,35 @@ textarea {
 
 button.danger { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
 
+/* Pop-ups (Club Social): the title in a tinted band with a fine rule under it, then the body.
+   Pill buttons, so they stand out from the card's softer corners. */
 .modal {
   border: 0;
   padding: 0;
-  border-radius: 12px;
-  border-top: 4px solid var(--stripe);
+  border-radius: 16px;
   width: min(420px, calc(100% - 2rem));
   color: var(--ink);
   background: var(--card);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 24px 60px -12px rgba(0, 0, 0, 0.45);
 }
+/* Title band fixed, body scrolls (a long list of courts or matches on a short screen) */
+.modal[open] { display: flex; flex-direction: column; overflow: hidden; }
 .modal::backdrop { background: color-mix(in srgb, var(--court-dark) 75%, transparent); }
-.modal-body { padding: 1.5rem; }
-.modal h2 { margin: 0 0 0.5rem; color: var(--heading); font-size: 1.25rem; }
+.modal-head {
+  flex: none;
+  padding: 1rem 1.5rem 0.9rem;
+  background: var(--head);
+  border-bottom: 1px solid var(--rule);
+}
+.modal-body { min-height: 0; overflow-y: auto; padding: 1.25rem 1.5rem 1.5rem; }
+.modal h2 { margin: 0; color: var(--heading); font-size: 1.3rem; line-height: 1.25; overflow-wrap: anywhere; }
 .modal p { margin: 0 0 1.25rem; line-height: 1.4; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
-.modal-actions button:not(.primary):not(.danger) { border-color: var(--rule-2); color: var(--ink); }
+.modal-actions button { min-width: 5.5rem; }
+.modal-actions button:not(.primary):not(.danger) { border-color: var(--rule-2); color: var(--ink); background: var(--card); }
+@media (hover: hover) {
+  .modal-actions button:not(.primary):not(.danger):hover { border-color: var(--focus); background: var(--tint-2); }
+}
 .link-box {
   width: 100%;
   margin-bottom: 1.25rem;
@@ -778,9 +830,8 @@ button.resume {
   padding: 0.4rem;
   list-style: none;
   background: var(--card);
-  border-radius: 12px;
-  border-top: 4px solid var(--stripe);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 16px 36px -10px rgba(0, 0, 0, 0.35);
 }
 .dropdown-menu li {
   display: flex;
@@ -907,8 +958,9 @@ button.resume {
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
 }
 .group {
-  border: 2px solid var(--rule);
-  border-radius: 12px;
+  border: 1.5px solid var(--rule);
+  border-radius: 14px;
+  background: var(--card);
   padding: 1rem;
 }
 .group.done { border-color: color-mix(in srgb, var(--court) 35%, var(--card)); }
@@ -1070,8 +1122,8 @@ button.resume {
    player's whole box is outlined right to its outer edge. */
 .match { overflow: visible; }
 /* The top player (not :first-child: the time label above the match comes first) */
-.match > .player:not(.player ~ .player) { border-radius: 6px 6px 0 0; }
-.match > .player:last-child { border-radius: 0 0 6px 6px; }
+.match > .player:not(.won):not(.player ~ .player) { border-radius: 6px 6px 0 0; }
+.match > .player:not(.won):last-child { border-radius: 0 0 6px 6px; }
 .player.followed {
   position: relative;
   z-index: 1; /* sit over the neighbouring player and the box border */
@@ -1081,6 +1133,8 @@ button.resume {
 /* Bottom player: the divider line above it already forms the top of the ring, so trim the
    outer ring off the top edge. Otherwise that edge would be thicker than the other three. */
 .match > .player + .player.followed { clip-path: inset(0 -2px -2px -2px round 0 0 8px 8px); }
+/* A highlighted winner: the ring goes round the winner's chip, inside the box */
+.match > .player.won.followed { box-shadow: inset 0 0 0 2px var(--court), inset 0 0 0 4px var(--follow); }
 /* On white backgrounds a slightly deeper shade, so light colors like yellow stay readable */
 :root { --follow-ink: color-mix(in srgb, var(--follow) 78%, #000); }
 .player.followed .name::before { content: '★ '; }
@@ -1115,7 +1169,7 @@ button.resume {
   text-align: left;
   color: var(--ink);
   background: var(--card);
-  border: 2px solid var(--rule);
+  border: 1.5px solid var(--rule);
   border-radius: 12px;
 }
 @media (hover: hover) { .player-row:hover { border-color: var(--rule-2); background: var(--tint-2); } }
@@ -1207,8 +1261,8 @@ button.resume {
   gap: 0.75rem;
   padding: 0.5rem 0.9rem 0.5rem 0.5rem;
   border: 0;
-  border-radius: 12px;
-  border-top: 4px solid var(--stripe);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
   background: var(--card);
   color: var(--ink);
   text-align: left;
@@ -1237,8 +1291,8 @@ button.resume {
   display: grid;
   gap: 0.65rem;
   padding: 0.55rem 0.75rem 0.7rem 0.55rem;
-  border-radius: 12px;
-  border-top: 4px solid var(--stripe);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
   background: var(--card);
   color: var(--ink);
 }
@@ -1336,7 +1390,7 @@ button.resume {
   opacity: 0.85;
 }
 .score-bar:hover, .score-bar:focus-visible { opacity: 1; }
-.match > .player:nth-last-child(2):has(+ .score-bar) { border-radius: 0; }
+.match > .player:not(.won):nth-last-child(2):has(+ .score-bar) { border-radius: 0; }
 /* A highlighted bottom player sits on top of the score bar: square bottom corners there */
 .match > .player + .player.followed:has(+ .score-bar) { clip-path: inset(0 -2px -2px -2px); }
 
@@ -1412,6 +1466,28 @@ button.resume {
 @keyframes modal-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes fade-in { from { opacity: 0; } }
 
+/* Closing: a copy of the pop-up or menu stays for a moment and plays these, however it was closed
+   (see useExit.js). Quicker than opening, so the app never feels slow. Nothing inside restarts. */
+.closing { pointer-events: none; }
+.closing * { animation: none !important; }
+.modal.closing { animation: modal-out 0.16s ease-in forwards; }
+.modal.closing::backdrop { animation: fade-out 0.18s ease-in forwards; }
+.dropdown-menu.closing { animation: menu-out 0.13s ease-in forwards; }
+.cheer-tray.closing { animation: tray-out 0.14s ease-in forwards; }
+.court-dock.closing { animation: dock-out 0.16s ease-in forwards; }
+@keyframes modal-out { to { opacity: 0; transform: translateY(10px) scale(0.97); } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes menu-out { to { opacity: 0; transform: translateY(-6px) scale(0.97); } }
+@keyframes tray-out { to { opacity: 0; transform: translateY(8px) scale(0.85); } }
+@keyframes dock-out { to { opacity: 0; transform: translate(-50%, -12px); } }
+/* Phones: the court menu is a sheet from the bottom, so it slides up and back down */
+@media (max-width: 600px) {
+  .modal.court-sheet[open] { animation: sheet-in 0.26s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .modal.court-sheet.closing { animation: sheet-out 0.2s ease-in forwards; }
+}
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+
 /* A champion (or a newly highlighted player's star) pops in */
 .champ { animation: pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); }
 .player-row.followed .star { animation: pop 0.35s cubic-bezier(0.2, 1.5, 0.4, 1); }
@@ -1433,7 +1509,7 @@ button:not(.player):not(.score-bar):not(:disabled):active { transform: scale(0.9
 
 @media (prefers-reduced-motion: reduce) {
   .tab-pill.sliding { transition: none; }
-  .tab-panel, .dropdown-menu, .modal[open], .modal[open]::backdrop, .champ,
+  .tab-panel, .dropdown-menu, .modal[open], .modal.court-sheet[open], .modal[open]::backdrop, .champ,
   .player-row.followed .star, .notice-bar, .tie-note, .qr-card, .live-card { animation: none; }
   button:not(.player):not(.score-bar):not(:disabled):active { transform: none; }
 }
@@ -1493,6 +1569,7 @@ button:not(.player):not(.score-bar):not(:disabled):active { transform: scale(0.9
 .setup-field > span { font-weight: 600; }
 .setup-field .name-input { margin: 0; }
 .setup-hint { margin: 0.35rem 0 0; font-size: 0.88rem; color: var(--muted); }
+.setup-order .reveal { margin-top: 0; } /* nothing above it to cancel a gap for; the hint's own margin opens with it */
 .setup-namedate { display: grid; grid-template-columns: 1fr auto; gap: 0.75rem; align-items: end; }
 .setup-namedate input[type='date'] { min-width: 11rem; }
 .setup-add-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; margin: -0.3rem 0 -0.2rem; font-size: 0.9rem; }
@@ -1907,11 +1984,10 @@ body:has(.cheer-fab) .app { padding-bottom: 7rem; } /* so the button never hides
   max-width: min(34rem, 100%);
   padding: 1.75rem 2rem 1.25rem;
   border-radius: 16px;
-  border-top: 6px solid var(--stripe);
   text-align: center;
   color: var(--ink);
   background: var(--card);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 24px 60px -10px rgba(0, 0, 0, 0.45);
   animation: champ-card-in 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 .celebration-card p { margin: 0; }
@@ -1970,7 +2046,7 @@ body:has(.cheer-fab) .app { padding-bottom: 7rem; } /* so the button never hides
   position: relative;
   display: flex;
   align-items: flex-start;
-  border-radius: 14px;
+  border-radius: 6px; /* Scoreboard: square-cut, like a results board */
   border-left: 6px solid var(--follow);
   color: var(--ink);
   background: var(--card);
@@ -1996,7 +2072,7 @@ body:has(.cheer-fab) .app { padding-bottom: 7rem; } /* so the button never hides
   min-width: 0;
   padding: 0.8rem 0 0.85rem 0.9rem;
   border: 0;
-  border-radius: 14px 0 0 14px;
+  border-radius: 6px 0 0 6px;
   font: inherit;
   text-align: left;
   color: inherit;
@@ -2037,7 +2113,7 @@ body:has(.cheer-fab) .app { padding-bottom: 7rem; } /* so the button never hides
   right: 0;
   bottom: 0;
   height: 3px;
-  border-radius: 0 0 14px 0;
+  border-radius: 0 0 6px 0;
   overflow: hidden;
 }
 .alert-bar::after {
@@ -2140,8 +2216,8 @@ body:has(.cheer-fab) .app { padding-bottom: 7rem; } /* so the button never hides
 .cant-connect {
   max-width: 26rem;
   padding: 1.5rem 1.5rem 1.25rem;
-  border-radius: 14px;
-  border-top: 4px solid var(--stripe);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
   text-align: center;
   color: var(--ink);
   background: var(--card);
@@ -2567,8 +2643,8 @@ body.arrange-dragging, body.arrange-dragging * { cursor: grabbing !important; }
 /* ---------- Courts panel (above the draw) ---------- */
 .courts-card, .upnext-card {
   background: var(--card);
-  border-radius: 12px;
-  border-top: 4px solid var(--stripe);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
   padding: 1.1rem 1.25rem 1.25rem;
   margin: 0 0 1.5rem;
 }
@@ -2578,14 +2654,14 @@ body.arrange-dragging, body.arrange-dragging * { cursor: grabbing !important; }
 .panels {
   position: relative;
   background: var(--card);
-  border-radius: 12px;
-  border-top: 4px solid var(--stripe);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
   padding: 1.1rem 1.25rem 1.25rem;
   margin: 0 0 1.5rem;
   transition: padding-bottom 0.3s ease;
 }
 .panels.collapsed { padding-bottom: 1.1rem; }
-.panels > section { background: none; border: 0; border-radius: 0; padding: 0; margin: 0; min-width: 0; }
+.panels > section { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 0; min-width: 0; }
 .panels > section + section { border-top: 1px solid var(--rule); margin-top: 1.1rem; padding-top: 1.1rem; }
 /* One Hide button for both, in the card's top corner; the header there leaves room for it */
 .panels-toggle { position: absolute; top: 1.1rem; right: 1.25rem; z-index: 1; }
@@ -2800,14 +2876,15 @@ body.court-dragging, body.court-dragging * { cursor: grabbing !important; user-s
   gap: 0.7rem;
   width: 100%;
   padding: 0.65rem 0.8rem;
-  border: 2px solid var(--rule);
+  border: 1.5px solid var(--rule);
   border-radius: 12px;
   background: var(--card);
   color: var(--ink);
   text-align: left;
+  transition: border-color 0.15s, background-color 0.15s;
   font-weight: 600;
 }
-.sheet-opt:not(:disabled):hover, .sheet-opt:focus-visible { border-color: var(--focus); }
+.sheet-opt:not(:disabled):hover, .sheet-opt:focus-visible { border-color: var(--focus); background: var(--tint-2); }
 .sheet-opt:active { transform: none; }
 .sheet-opt .opt-name { min-width: 0; overflow-wrap: anywhere; }
 .sheet-opt small { margin-left: auto; font-size: 0.78rem; font-weight: 600; text-align: right; }
@@ -2861,10 +2938,9 @@ body.court-dragging, body.court-dragging * { cursor: grabbing !important; user-s
   width: max-content;
   max-width: calc(100vw - 2rem);
   padding: 0.6rem 0.75rem 0.7rem;
-  border-radius: 12px;
-  border-top: 4px solid var(--stripe);
+  border-radius: 14px;
   background: var(--card);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 16px 36px -10px rgba(0, 0, 0, 0.4);
   transform: translateX(-50%);
   animation: dock-in 0.18s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
@@ -3259,7 +3335,7 @@ html.tv-mode .match-alert { display: none; }
 
 /* Up next (host): the TV view's list, with ways to start each match */
 .upnext-list { list-style: none; margin: 0.9rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
-.upnext-row { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) auto; align-items: center; gap: 0.4rem 0.9rem; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--tint-2); }
+.upnext-row { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) auto; align-items: center; gap: 0.4rem 0.9rem; padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--tint-2); }
 /* Suggestions (not put there by the host): a dashed outline and an italic "Suggested" in the
    accent color, so they read as the app's idea rather than the plan */
 .upnext-row.suggested { background: transparent; outline: 1px dashed var(--muted-2); outline-offset: -1px; }
