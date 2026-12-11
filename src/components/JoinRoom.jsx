@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { cleanCode, codeFromText } from '../lib/live'
 import ScanRoom, { useHasCamera } from './ScanRoom'
 
-// "Watching someone else's bracket?" — typing a code (or scanning the room's QR code)
+// "Watch a live bracket" (home page): typing a code (or scanning the room's QR code)
 // switches to viewer mode.
 export default function JoinRoom() {
   const [code, setCode] = useState('')
@@ -18,34 +18,21 @@ export default function JoinRoom() {
     location.hash = tv ? `room=${code}&tv=1` : `room=${code}`
   }
 
-  // When the controls drop below the message, center everything
-  const form = useRef(null)
-  const [wrapped, setWrapped] = useState(false)
-  useLayoutEffect(() => {
-    const el = form.current
-    const check = () => {
-      const msg = el.firstElementChild.getBoundingClientRect()
-      const controls = el.lastElementChild.getBoundingClientRect()
-      setWrapped(controls.top >= msg.bottom - 1)
-    }
-    check()
-    const watch = new ResizeObserver(check)
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
+  const inputId = useId()
 
   return (
     <>
-      <form className={`join${wrapped ? ' wrapped' : ''}`} onSubmit={join} ref={form}>
-        <span className="muted">Watching someone else's bracket?</span>
-        {/* The code box (with its → button), Scan and TV stay together; if they don't fit
-            beside the message, they wrap to the next line as a group */}
+      <form className="join" onSubmit={join} aria-label="Watch a live bracket">
+        <label className="join-text" htmlFor={inputId}>
+          Watch a live bracket
+        </label>
         <span className="join-controls">
           <span className="join-code">
             <input
+              id={inputId}
               value={code}
               placeholder="ROOM CODE"
-              aria-label="Room code"
+              aria-label="Room code to watch"
               autoComplete="off"
               autoCapitalize="characters"
               autoCorrect="off"
@@ -67,7 +54,6 @@ export default function JoinRoom() {
               title="Scan the room's QR code with your camera"
             >
               <ScanIcon />
-              <span className="join-scan-label">Scan QR</span>
             </button>
           )}
           <button value="tv" className="join-tv" disabled={!ready} title="Show this room as a TV view on this screen" aria-label="TV view">

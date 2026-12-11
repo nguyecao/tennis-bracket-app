@@ -49,6 +49,11 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
     update(v === 'flights' ? { format: 'flights', groupFormat: 'flights' } : { format: 'groups', groupFormat: 'groups', advance: v === 'all' ? 'all' : Number(v) })
 
   return (
+    <>
+    {/* Watch someone else's room: a small line just above setup, lined up with its left edge */}
+    <div className="join-row">
+      <JoinRoom />
+    </div>
     <section className="setup">
       {onResume && (
         <button className="resume" onClick={onResume}>
@@ -293,9 +298,8 @@ export default function Setup({ state, update, onGenerate, onResume, defaultName
       </div>
 
       {ready && <Preview state={state} update={update} names={names} onGenerate={onGenerate} />}
-
-      <JoinRoom />
     </section>
+    </>
   )
 }
 

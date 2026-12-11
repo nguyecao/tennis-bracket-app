@@ -729,25 +729,20 @@ textarea {
 
 .notice { color: var(--on-page); text-align: center; font-size: 1.1rem; margin-top: 3rem; }
 
-.join {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin-top: 1.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--rule);
-}
+/* Watch a live bracket (setup page): a small line of its own just above the setup card, as
+   wide as the card (see .setup), with the same side padding, so it ends where the card's text
+   ends (right-aligned, out of the way of setup). A short label, then the controls (below). */
+.join-row { max-width: 560px; margin: 0 auto 0.85rem; padding: 0 1.5rem; }
+@media (min-width: 880px) { .join-row { max-width: 1000px; } }
+@media (max-width: 600px) { .join-row { padding: 0 1rem; } }
+.join { display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; min-width: 0; }
+.join-text { color: var(--on-page); font-size: 0.88rem; font-weight: 600; white-space: nowrap; }
 .join input {
-  flex: 1;
-  min-width: 120px;
-  padding: 0.5rem 0.75rem;
   font: inherit;
   letter-spacing: 0.1em;
   border: 2px solid var(--rule-2);
   border-radius: 999px;
 }
-.join button { border-color: var(--focus); color: var(--link); }
 
 button.danger { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
 
@@ -1550,20 +1545,20 @@ button:not(.player):not(.score-bar):not(:disabled):active { transform: scale(0.9
 @media (max-width: 600px) { .standings .diff-col { width: 2.6rem; font-size: 0.7rem; } }
 
 
-/* Room code (with Join as a round → inside it), Scan and TV: one group that wraps together.
-   It can shrink to fit, so it never runs past the card's padding on narrow phones. */
-.join-controls { display: flex; gap: 0.5rem; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.join-code { position: relative; display: flex; flex: 0 1 11rem; min-width: 8.5rem; }
-.join-code input { flex: 1; width: 100%; min-width: 0; height: 2.75rem; padding: 0 2.7rem 0 0.9rem; }
-.join-code input::placeholder { letter-spacing: 0.06em; }
+/* Room code (with Join as a round → inside it), Scan and TV, sized like the row's other
+   buttons. The code box shrinks to fit, so the row never runs off a narrow phone. */
+.join-controls { display: flex; gap: 0.4rem; align-items: center; min-width: 0; }
+.join-code { position: relative; display: flex; flex: 0 1 9.5rem; min-width: 7.5rem; }
+.join-code input { flex: 1; width: 100%; min-width: 0; height: 2.35rem; padding: 0 2.3rem 0 0.8rem; font-size: 0.9rem; }
+.join-code input::placeholder { letter-spacing: 0.04em; }
 .join .join-go {
   position: absolute;
-  top: 0.3rem;
-  right: 0.3rem;
+  top: 0.25rem;
+  right: 0.25rem;
   display: grid;
   place-items: center;
-  width: 2.15rem;
-  height: 2.15rem;
+  width: 1.85rem;
+  height: 1.85rem;
   padding: 0;
   border: 0;
   background: var(--btn);
@@ -1572,21 +1567,25 @@ button:not(.player):not(.score-bar):not(:disabled):active { transform: scale(0.9
 }
 /* Greyed out until the code is complete, but still clearly a button */
 .join .join-go:disabled { opacity: 1; background: var(--rule); color: var(--muted-2); }
-.join .join-scan, .join .join-tv { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; height: 2.75rem; white-space: nowrap; }
-.join .join-scan { width: 2.75rem; padding: 0; }
-.join .join-tv { padding: 0 1rem 0 0.85rem; }
-.join-icon { flex: none; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.join-scan-label { display: none; }
+.join .join-scan, .join .join-tv { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; height: 2.35rem; font-size: 0.9rem; white-space: nowrap; }
+.join .join-scan { width: 2.35rem; padding: 0; }
+.join .join-tv { padding: 0 0.85rem 0 0.7rem; }
+.join-icon { flex: none; width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) {
-  .join .join-scan:hover, .join .join-tv:not(:disabled):hover { background: var(--tint-2); }
+  .join .join-scan:hover, .join .join-tv:not(:disabled):hover { background: var(--page-tint); }
 }
-/* Phones: the code box gets a row of its own (easy to tap), with Scan and TV view as two
-   equal buttons under it, both labelled */
-@media (max-width: 480px) {
-  .join-controls { flex: 1 1 100%; flex-wrap: wrap; max-width: 22rem; margin-inline: auto; }
-  .join-code { flex: 1 1 100%; min-width: 0; }
-  .join .join-scan, .join .join-tv { flex: 1 1 0; width: auto; padding: 0 0.75rem; }
-  .join-scan-label { display: inline; }
+/* Phones: the controls fill the line, with the label small above the code box it's for */
+@media (max-width: 600px) {
+  .join { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+  .join-text { font-size: 0.78rem; }
+  .join-code { flex: 1 1 auto; min-width: 0; }
+  .join-code input { padding: 0 2.2rem 0 0.7rem; font-size: 0.85rem; }
+  .join-code input::placeholder { letter-spacing: 0; }
+}
+/* The narrowest phones: TV is just its icon, so "ROOM CODE" still fits */
+@media (max-width: 359px) {
+  .join .join-tv { width: 2.35rem; padding: 0; }
+  .join-tv-label { display: none; }
 }
 
 /* Scan to watch: the camera, square, with a viewfinder to line the QR code up in */
@@ -1636,11 +1635,6 @@ button:not(.player):not(.score-bar):not(:disabled):active { transform: scale(0.9
   .scan-view.on .scan-frame::after { animation: none; top: 50%; }
   .scan-view video { transition: none; }
 }
-
-/* Once the room code and Join button wrap below the message, center the whole block.
-   (Left instead: justify-content: flex-start; text-align: left;
-    right: justify-content: flex-end; text-align: right;) */
-.join.wrapped { justify-content: center; text-align: center; }
 
 /* ---------- Setup (home page) ----------
    Left: name, date, info, the list and its order. Right: format, options, courts.
