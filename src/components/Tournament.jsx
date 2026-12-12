@@ -119,10 +119,10 @@ export default function Tournament({
     return !!m && readyToPlay(m) && !board.byMatch[id]
   }
   const queueAt = (id, at) => {
-    onQueue(queueWith(t, nextList, id, at, stillWaiting))
+    onQueue(queueWith(t, nextList, id, at, stillWaiting), id)
     glowUpNext(id)
   }
-  const unqueue = (id) => onQueue(queueWithout(t, id))
+  const unqueue = (id) => onQueue(queueWithout(t, id), id)
 
   // Dragging a match (host, with a mouse) onto a court or into Up next. With either panel out of
   // sight (scrolled away, or hidden), a small pop-up at the top of the window takes the drop.
@@ -225,6 +225,17 @@ export default function Tournament({
   const openedWith = useRef(focus?.n)
   useEffect(() => {
     if (!focus || focus.n === openedWith.current) return
+    // An Up next change: the match's row (or, if it left the list, the panel itself), or the
+    // Suggest setting. With the panel hidden, the match in the draw below instead.
+    if (focus.upNext) {
+      const card = document.querySelector('.panels:not(.collapsed) .upnext-card')
+      if (card) {
+        const row = focus.match && card.querySelector(`[data-upnext-row][data-match-id="${CSS.escape(focus.match)}"]`)
+        showUpNextRow(row || (focus.match ? card : card.querySelector('.upnext-setting')) || card)
+        return
+      }
+      if (!focus.match) return
+    }
     // A court change: light up the court, if the panel is open (else the match, below)
     const tile = focus.court ? courtTile(focus.court) : focus.courts ? document.querySelector('.panels') : null
     if (tile) {
@@ -420,6 +431,8 @@ export default function Tournament({
             drag: canDrag ? drag : null,
             unqueue,
             moveUp: (id, i) => queueAt(id, i - 1),
+            // to just below the next row (queueWith's position counts the rows above, this one aside)
+            moveDown: (id, i) => queueAt(id, i + 2),
             onSuggest,
           }}
         />
@@ -656,6 +669,14 @@ function upNextInView() {
   if (!list) return false
   const r = list.getBoundingClientRect()
   return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= Math.min(120, r.height)
+}
+
+// After an undo in Up next: show the row (or panel) and light it up. A row still sliding back to
+// its old place (see useRowSlide) is shown once it lands, so the scroll goes to where it ends up.
+function showUpNextRow(el) {
+  const sliding = el.getAnimations().filter((a) => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition))
+  if (!sliding.length) return showAndGlow(el)
+  Promise.all(sliding.map((a) => a.finished.catch(() => {}))).then(() => el.isConnected && showAndGlow(el))
 }
 
 // After a match goes into Up next: light up its row if it's on screen

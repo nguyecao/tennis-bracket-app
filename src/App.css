@@ -2758,7 +2758,7 @@ body.arrange-dragging, body.arrange-dragging * { cursor: grabbing !important; }
   /* Up next beside the courts: Start and Time & court go under the names */
   .panels.pair .upnext-list { grid-template-columns: 5.2rem minmax(0, 1fr); }
   .panels.pair .upnext-actions { display: flex; grid-column: 2; justify-content: flex-start; }
-  .panels.pair .upnext-actions > .upnext-order { margin-left: auto; }
+  .panels.pair .upnext-row > .upnext-order { grid-area: 2 / 1; }
   .panels.pair .upnext-match b { white-space: normal; }
 }
 /* Full screen: Up next takes at most half the card. With too few courts to fill their half,
@@ -3512,10 +3512,44 @@ html.tv-mode .match-alert { display: none; }
 .upnext-dock-list li span { flex: none; min-width: 2.6rem; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
 .upnext-dock-list li.suggested span { color: var(--muted); }
 .upnext-dock-empty { margin: 0.3rem 0; padding: 0.6rem; border: 1px dashed var(--rule-2); border-radius: 6px; font-size: 0.8rem; color: var(--muted); }
-.upnext-up { border: 1px solid var(--rule-2); padding: 0.1rem 0.5rem; font-size: 0.95rem; line-height: 1.2; color: var(--ink); background: none; }
+/* ↑ ↓ (touch screens, narrow windows): small and quiet, joined into one control. Each one takes
+   taps a little above and below what's drawn, so it stays easy to hit. */
+.upnext-move { position: relative; display: grid; place-items: center; width: 1.75rem; height: 1.5rem; border: 1px solid var(--rule-2); padding: 0; font-size: 0.8rem; line-height: 1; color: var(--muted); background: none; touch-action: manipulation; transition: color 0.15s, background 0.15s, transform 0.1s; }
+.upnext-move::after { content: ''; position: absolute; inset: -0.4rem 0; }
+.upnext-move:first-child { border-radius: 6px 0 0 6px; }
+.upnext-move:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.upnext-move:hover:not(:disabled) { color: var(--ink); }
+.upnext-move:active:not(:disabled) { color: var(--ink); background: var(--tint-2); transform: scale(0.92); }
+.upnext-move:disabled { opacity: 0.35; cursor: default; }
+.upnext-move:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; z-index: 1; }
 .upnext-toggle { display: block; margin: 0.9rem 0 0.6rem; padding-left: 0; }
-.upnext-order { display: inline-flex; align-items: center; gap: 0.3rem; }
-.upnext-order:empty { display: none; }
+.upnext-order { display: inline-flex; align-items: center; }
+/* Phones: the arrows sit under the row's place ("Next", "2nd"), beside the names, rather than
+   on a line of their own */
+@media (max-width: 640px) {
+  .upnext-row { grid-template-columns: 4.2rem minmax(0, 1fr); }
+  .upnext-row > .upnext-when { grid-area: 1 / 1; }
+  .upnext-row > .upnext-match { grid-area: 1 / 2 / 3 / 3; }
+  .upnext-row > .upnext-order { grid-area: 2 / 1; align-self: start; }
+  .upnext-row > .upnext-actions { grid-row: 3; }
+}
+/* With a mouse the rows are dragged instead, but a narrow window still gets the arrows */
+@media (hover: hover) and (pointer: fine) and (min-width: 641px) {
+  .upnext-order.touch-only { display: none; }
+}
+/* A row just moved (arrows or a drag) glows in the accent color for a moment */
+.upnext-row.glow { animation: upnext-glow 1.6s ease-out; }
+@keyframes upnext-glow {
+  0%, 35% { box-shadow: 0 0 0 2px var(--accent), 0 0 16px 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+  100% { box-shadow: 0 0 0 2px transparent, 0 0 16px 2px transparent; }
+}
+/* ...and after an undo, the whole panel (a match that left the list) or the Suggest setting: a
+   tinted margin and a ring, like the title, so the highlight doesn't touch the text */
+.upnext-card.glow, .upnext-setting.glow { animation: title-glow 2.2s ease-out; border-radius: 6px; outline: 3px solid transparent; outline-offset: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .upnext-row.glow { animation: none; box-shadow: 0 0 0 2px var(--accent); }
+  .upnext-card.glow, .upnext-setting.glow { animation: none; outline-color: var(--follow); }
+}
 
 /* Pool play then flights: the overall ranking and the playoff bracket each place goes to */
 .playoff-seeding { margin-top: 1.5rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); }
@@ -3542,5 +3576,5 @@ html.tv-mode .match-alert { display: none; }
   .upnext-actions { display: contents; }
   .upnext-actions > .start-court, .upnext-actions > .busy { grid-column: 3; justify-self: start; }
   .upnext-actions > .text-button { grid-column: 4; justify-self: start; }
-  .upnext-actions > .upnext-order { grid-column: 5; }
+  .upnext-row > .upnext-order { grid-column: 5; }
 }

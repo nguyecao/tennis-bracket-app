@@ -29,7 +29,7 @@ export default function Host({ startAtHome = false }) {
   const { change } = base
   // Undoing (or redoing) a step shows where it happened: Tournament switches tab if needed,
   // scrolls there if it's off screen, and makes it glow for a moment
-  const [focus, setFocus] = useState(null) // { match } | { group } | { title }, plus n to repeat
+  const [focus, setFocus] = useState(null) // { match } | { group } | { title } | { upNext }…, plus n to repeat
   const show = (target) => target && setFocus({ ...target, n: Date.now() })
   const history = { ...base, undo: () => show(base.undo()), redo: () => show(base.redo()) }
   useUndoKeys(history.undo, history.redo, !!showBracket)
@@ -98,9 +98,10 @@ export default function Host({ startAtHome = false }) {
     editCourts: (rows) => change(withCourtList(tournament, rows), 'court changes', { courts: true }),
   }
   // Up next: when to suggest matches (saved in the tournament, so the TV view follows it)
-  const setSuggest = (suggest) => change({ ...tournament, suggest }, 'suggestion setting')
+  // (undoing either shows the Up next panel: the setting, or the row of the match that moved)
+  const setSuggest = (suggest) => change({ ...tournament, suggest }, 'suggestion setting', { upNext: true })
   // ...and the host's own order of what's next (matches dragged into Up next)
-  const setQueue = (queue) => change({ ...tournament, queue }, 'Up next order')
+  const setQueue = (queue, matchId) => change({ ...tournament, queue }, 'Up next order', { upNext: true, match: matchId })
 
   // Host's order for group players still tied after head-to-head
   // Ordering tied players can decide (or change) a round robin's champion, so it's checked too
