@@ -14,6 +14,7 @@ import ThemePicker from './ThemePicker'
 import Setup from './Setup'
 import Tournament from './Tournament'
 import UndoRedo, { undoPlacement } from './UndoRedo'
+import DataTools, { useDataToolsKey } from './DataTools'
 
 // The person running the tournament: enters names, picks winners, can go live.
 // startAtHome: show the home (setup) page even if a bracket is saved, e.g. after leaving a room.
@@ -117,6 +118,20 @@ export default function Host({ startAtHome = false }) {
   const clearResults = () => change(withoutResults(tournament), 'Clear results')
   const newTournament = () => update({ tournament: null })
 
+  // Hidden export / import (Ctrl + Alt + Shift + D; see DataTools.jsx)
+  const [tools, setTools] = useState(false)
+  useDataToolsKey(() => setTools(true))
+  const [imported, setImported] = useState(0) // remounts the setup page, so it shows what came in
+  function importFile({ setup, tournament: t }) {
+    update(setup) // the setup page's fields and its draw preview
+    setImported((n) => n + 1)
+    setFocus(null)
+    if (!t) return setHome(true) // a setup file: show it on the setup page
+    // Through undo history: the same tournament imported back can be undone; a different one starts fresh
+    change(t, 'import')
+    setHome(false)
+  }
+
   // The live room runs here, whichever page is showing (not on the home page, as before).
   const live = useLiveRoom({
     room: home ? null : state.room,
@@ -201,6 +216,7 @@ export default function Host({ startAtHome = false }) {
           {/* Live while setting up the next tournament: the room stays open, so Stop stays to hand */}
           {state.room && !home && <div className="setup-live">{liveCard}</div>}
           <Setup
+            key={imported}
             state={state}
             update={update}
             defaultName={theme.defaultName}
@@ -219,6 +235,7 @@ export default function Host({ startAtHome = false }) {
 
       {showBracket && undoPlacement === 'float' && <UndoRedo history={history} floating />}
 
+      {tools && <DataTools state={state} onImport={importFile} onClose={() => setTools(false)} />}
       {confirm && (
         <Modal
           title={confirm.title}

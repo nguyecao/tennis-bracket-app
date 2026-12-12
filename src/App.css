@@ -775,6 +775,25 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 @media (hover: hover) {
   .modal-actions button:not(.primary):not(.danger):hover { border-color: var(--focus); background: var(--tint-2); }
 }
+/* Hidden export / import tool (DataTools.jsx) */
+.data-tools h3 { margin: 0 0 0.5rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.data-tools-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+.data-tools-row button { border-color: var(--rule-2); color: var(--ink); background: var(--card); }
+.data-tools-row button:disabled { opacity: 0.5; }
+.data-tools-file {
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--rule-2);
+  border-radius: 8px;
+  background: var(--tint-2);
+  overflow-wrap: anywhere;
+}
+.data-tools-file ul { margin: 0.4rem 0 0.6rem; padding-left: 1.1rem; line-height: 1.45; }
+.data-tools .data-tools-file p { margin: 0; }
+.data-tools .data-tools-file p + p { margin-top: 0.4rem; }
+.data-tools .data-tools-warning { color: var(--danger); font-size: 0.9rem; }
+.data-tools .error { margin-top: -0.75rem; }
+
 .link-box {
   width: 100%;
   margin-bottom: 1.25rem;
@@ -989,13 +1008,15 @@ button.resume {
 .standings .seed { background: var(--tint); color: var(--ink); }
 .standings tr.advancing td:first-child { box-shadow: inset 4px 0 0 var(--path, var(--ball)); font-weight: 700; }
 .standings .q { margin-left: auto; color: var(--link); font-weight: 700; }
-.tie-arrows { white-space: nowrap; }
+.tie-arrows { white-space: nowrap; line-height: 0; } /* the arrows set its height, not a line of text */
 /* Fixed-size spots: every ▲ sits in one column and every ▼ in the next */
 .tie-arrows button,
 .tie-arrows .arrow-spot {
   display: inline-block;
   width: 1.3rem;
   padding: 0.15rem 0;
+  /* Shorter than a line of text, so a group with ▲▼ keeps the same row height as one without */
+  line-height: 1;
   text-align: center;
   vertical-align: middle;
 }
